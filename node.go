@@ -453,7 +453,62 @@ type walkerEntry[T any] struct {
 }
 
 func (cw *compareWalker[T]) next() (walkerEntry[T], bool) {
-	return walkerEntry[T]{}, false
+	node := cw.node
+	if node == nil {
+		return walkerEntry[T]{}, false
+	}
+
+	res := node.cmpPath(cw.path.After(cw.index))
+
+	switch res.kind {
+	case cmpPathEnded, cmpEqual:
+		cw.index = len(cw.path.Buffer())
+		cw.node = nil
+		return walkerEntry[T]{
+			node:      node,
+			nodeIndex: -1,
+			cmp:       res,
+		}, true
+	case cmpDiff:
+		cw.index += res.pathIndex
+		cw.node = nil
+		return walkerEntry[T]{
+			node:      node,
+			nodeIndex: -1,
+			cmp: cmpResult{
+				kind:      cmpDiff,
+				pathIndex: cw.index,
+				nodeIndex: res.nodeIndex,
+			},
+		}, true
+	case cmpNodeEnded:
+		cw.index += res.pathIndex
+		childIndex := node.findChildIndex(cw.path.At(cw.index))
+		if childIndex == -1 {
+			cw.node = nil
+			return walkerEntry[T]{
+				node:      node,
+				nodeIndex: -1,
+				cmp: cmpResult{
+					kind:      cmpNodeEnded,
+					pathIndex: cw.index,
+				},
+			}, true
+		}
+
+		child := &node.children[childIndex]
+		cw.node = child
+		return walkerEntry[T]{
+			node:      node,
+			nodeIndex: childIndex,
+			cmp: cmpResult{
+				kind:      cmpNodeEnded,
+				pathIndex: cw.index,
+			},
+		}, true
+	default:
+		panic("programmer bug")
+	}
 }
 
 func (cw *compareWalker[T]) last() (walkerEntry[T], bool) {
