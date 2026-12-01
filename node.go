@@ -49,12 +49,155 @@ func (n *node[T]) insertFrom(path path.Path, value T) *node[T] {
 	return nil
 }
 
-func createNode[T any](prefix path.Path, value T) node[T] {
-	return node[T]{}
+func createNode[T any](prefix path.Path, value T, hasValue bool) (node[T], error) {
+	var n node[T]
+	err := n.populateFromPath(prefix, value, hasValue)
+	if err != nil {
+		return node[T]{}, err
+	}
+	return n, nil
 }
 
-func (n *node[T]) populateFromPath(path path.Path, value T) {
+func (n *node[T]) populateFromPath(path path.Path, value T, hasValue bool) error {
+	remaining := path.IntoView()
 
+	var prio int
+	if hasValue {
+		prio = 1
+	} else {
+		prio = 0
+	}
+
+	wildView, err := remaining.FindParam()
+	if err != nil {
+		return err
+	}
+
+	if !wildView.Ok() {
+		n.prefix = remaining.Path()
+		n.value = value
+		n.hasValue = hasValue
+		n.priority = prio
+		n.nodeType = nodeTypeLiteral
+		return nil
+	}
+
+	if wildView.Offset() > 0 {
+		if remaining.At(wildView.Offset()-1) != '/' {
+			return ErrFoundPrefix
+		}
+		n.prefix = remaining.Path().Until(wildView.Offset())
+		n.priority = prio
+		n.nodeType = nodeTypeLiteral
+		remaining = remaining.After(wildView.Offset())
+		goto mutateHeadFinish
+	}
+
+	if remaining.At(1) == '*' {
+		if len(wildView.Buffer()) != len(remaining.Buffer()) {
+			return ErrNonExhaustingWildcard
+		}
+
+		n.prefix = remaining.Path()
+		n.value = value
+		n.hasValue = hasValue
+		n.priority = prio
+		n.nodeType = nodeTypeWildcard
+		return nil
+	}
+
+	n.prefix = wildView.Path()
+	n.priority = prio
+	n.nodeType = nodeTypeParam
+	remaining = remaining.After(wildView.Offset() + len(wildView.Buffer()))
+
+	if len(remaining.Buffer()) == 0 {
+		n.value = value
+		n.hasValue = hasValue
+		return nil
+	}
+
+mutateHeadFinish:
+	parent := n
+	for {
+		if parent.isDynamic() {
+			first := remaining.At(0)
+			if first == '{' {
+				return ErrInvalidNodeSequence
+			}
+			if first != '/' {
+				return ErrFoundSuffix
+			}
+		}
+
+		wildView, err = remaining.FindParam()
+		if err != nil {
+			return err
+		}
+
+		if !wildView.Ok() {
+			child := node[T]{
+				prefix:   remaining.Path(),
+				value:    value,
+				hasValue: hasValue,
+				nodeType: nodeTypeLiteral,
+				priority: prio,
+			}
+
+			parent = parent.addChild(child)
+			return nil
+		}
+
+		if wildView.Offset() > 0 {
+			child := node[T]{
+				prefix:   remaining.Path().Until(wildView.Offset()),
+				nodeType: nodeTypeLiteral,
+				priority: prio,
+			}
+			parent = parent.addChild(child)
+			remaining = remaining.After(wildView.Offset())
+		}
+
+		if parent.isDynamic() {
+			return ErrInvalidNodeSequence
+		}
+
+		if parent.prefix.Last() != '/' {
+			return ErrFoundPrefix
+		}
+
+		if remaining.At(1) == '*' {
+			if len(wildView.Buffer()) != len(remaining.Buffer()) {
+				return ErrNonExhaustingWildcard
+			}
+
+			child := node[T]{
+				prefix:   remaining.Path(),
+				value:    value,
+				hasValue: hasValue,
+				nodeType: nodeTypeWildcard,
+				priority: prio,
+			}
+			parent = parent.addChild(child)
+			return nil
+		}
+
+		{
+			child := node[T]{
+				prefix:   wildView.Path(),
+				nodeType: nodeTypeParam,
+				priority: prio,
+			}
+			parent = parent.addChild(child)
+			remaining = remaining.After(len(wildView.Buffer()))
+		}
+
+		if len(remaining.Buffer()) == 0 {
+			parent.value = value
+			parent.hasValue = hasValue
+			return nil
+		}
+	}
 }
 
 func (n *node[T]) match(path path.Path) (T, bool) {
