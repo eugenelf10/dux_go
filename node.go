@@ -21,9 +21,9 @@ var (
 type NodeType uint8
 
 const (
-	NodeTypeLiteral = iota
-	NodeTypeParam
-	NodeTypeWildcard
+	nodeTypeLiteral = iota
+	nodeTypeParam
+	nodeTypeWildcard
 )
 
 type node[T any] struct {
@@ -38,7 +38,7 @@ type node[T any] struct {
 }
 
 func (n node[T]) isDynamic() bool {
-	return n.nodeType == NodeTypeParam || n.nodeType == NodeTypeWildcard
+	return n.nodeType == nodeTypeParam || n.nodeType == nodeTypeWildcard
 }
 
 func (n *node[T]) insert(path path.Path, value T) *node[T] {
