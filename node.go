@@ -153,6 +153,20 @@ func (n *node[T]) findChild(c byte) *node[T] {
 }
 
 func (n *node[T]) resolveChild(c byte) *node[T] {
+	children := n.children
+	if n.dynamicChild {
+		children = children[1:]
+	}
+
+	for i, firstChar := range n.indices {
+		if firstChar == c {
+			return &children[i]
+		}
+	}
+
+	if n.dynamicChild {
+		return &n.children[0]
+	}
 	return nil
 }
 
