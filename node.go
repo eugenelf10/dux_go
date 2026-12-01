@@ -189,6 +189,21 @@ func (n *node[T]) removeChild(index int) node[T] {
 }
 
 func (n *node[T]) findChildIndex(c byte) int {
+	for i, firstChar := range n.indices {
+		if firstChar == c {
+			if n.dynamicChild {
+				return i + 1
+			}
+			return i
+		}
+	}
+
+	if n.dynamicChild {
+		first := n.children[0].prefix.At(0)
+		if first == c {
+			return 0
+		}
+	}
 	return -1
 }
 
