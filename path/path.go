@@ -22,11 +22,8 @@ func New(p string) Path {
 	return Path{buffer: p}
 }
 
-func (p Path) At(index int) (byte, bool) {
-	if index >= len(p.buffer) {
-		return 0, false
-	}
-	return p.buffer[index], true
+func (p Path) At(index int) byte {
+	return p.buffer[index]
 }
 
 func (p Path) Last() (byte, bool) {
@@ -122,7 +119,7 @@ func (v View) Offset() int    { return v.offset }
 func (v View) Path() Path     { return v.path }
 func (v View) Buffer() string { return v.path.Buffer() }
 
-func (v View) At(index int) (byte, bool) {
+func (v View) At(index int) byte {
 	return v.path.At(index)
 }
 
