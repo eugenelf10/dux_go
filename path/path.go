@@ -67,21 +67,21 @@ func (p Path) FindParam() (View, error) {
 		if i >= len(p.buffer) {
 			return View{ok: false}, ErrUnclosedParam
 		}
-		first_ch := p.buffer[i]
-		if first_ch == '}' {
+		firstCh := p.buffer[i]
+		if firstCh == '}' {
 			return View{ok: false}, ErrEmptyParam
 		}
-		if first_ch == '/' {
+		if firstCh == '/' {
 			return View{ok: false}, ErrIllegalCharacter
 		}
 
-		is_wildcard := first_ch == '*'
+		isWildcard := firstCh == '*'
 
 		for ; i < len(p.buffer); i += 1 {
-			r_ch := p.buffer[i]
-			switch r_ch {
+			rCh := p.buffer[i]
+			switch rCh {
 			case '}':
-				if is_wildcard && i == start+2 {
+				if isWildcard && i == start+2 {
 					return View{ok: false}, ErrEmptyWildcardParam
 				}
 				return View{
