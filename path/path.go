@@ -110,7 +110,7 @@ type View struct {
 }
 
 func (v View) Ok() bool       { return v.ok }
-func (v View) Offset() int   { return v.offset }
+func (v View) Offset() int    { return v.offset }
 func (v View) Path() Path     { return v.path }
 func (v View) Buffer() string { return v.path.Buffer() }
 
