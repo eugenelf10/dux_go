@@ -252,7 +252,56 @@ type cmpResult struct {
 }
 
 func (n *node[T]) cmpPath(path path.Path) cmpResult {
-	return cmpResult{}
+	for {
+		if len(path.Buffer()) < len(n.prefix.Buffer()) {
+			diffAt := findDiff(n.prefix.Buffer(), path.Buffer())
+			if diffAt != len(path.Buffer()) {
+				return cmpResult{
+					kind:      cmpDiff,
+					pathIndex: diffAt,
+					nodeIndex: diffAt,
+				}
+			} else {
+				return cmpResult{
+					kind:      cmpPathEnded,
+					pathIndex: diffAt,
+				}
+			}
+		}
+
+		commonPrefix := path.Buffer()[0:len(n.prefix.Buffer())]
+		if commonPrefix == n.prefix.Buffer() {
+			if len(path.Buffer()) == len(commonPrefix) {
+				return cmpResult{
+					kind: cmpEqual,
+				}
+			} else {
+				return cmpResult{
+					kind:      cmpNodeEnded,
+					nodeIndex: len(n.prefix.Buffer()),
+				}
+			}
+		} else {
+			diffAt := findDiff(n.prefix.Buffer(), path.Buffer())
+			return cmpResult{
+				kind:      cmpDiff,
+				pathIndex: diffAt,
+				nodeIndex: diffAt,
+			}
+		}
+	}
+}
+
+func findDiff(a, b string) int {
+	n := min(len(b), len(a))
+
+	for i := 0; i < n; i += 1 {
+		if a[i] != b[i] {
+			return i
+		}
+	}
+
+	return n
 }
 
 func (from *node[T]) moveSubtree(into *node[T]) {
