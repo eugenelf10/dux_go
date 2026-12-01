@@ -1,6 +1,7 @@
 package path_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -47,7 +48,7 @@ func TestFindParamError(t *testing.T) {
 		t.Run("", func(t *testing.T) {
 			p := path.New(tc.rawPath)
 			param, err := p.FindParam()
-			if err == nil {
+			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("err = %v, want = %v", err, tc.wantErr)
 			}
 			if param.Ok() {
