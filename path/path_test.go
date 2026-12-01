@@ -56,3 +56,28 @@ func TestFindParamError(t *testing.T) {
 		})
 	}
 }
+
+func TestNestedViews(t *testing.T) {
+	p := path.New("/foo/bar/bazz/{attr}")
+	whole := p.IntoView()
+
+	tests := []struct {
+		index     int
+		wantValue string
+	}{
+		{4, "/bar/bazz/{attr}"},
+		{8, "/bazz/{attr}"},
+		{13, "/{attr}"},
+		{14, "{attr}"},
+	}
+
+	for _, tc := range tests {
+		v := whole.After(tc.index)
+		if v.Buffer() != tc.wantValue {
+			t.Fatalf("view = %v, want = %v", v.Buffer(), tc.wantValue)
+		}
+		if v.Offset() != tc.index {
+			t.Fatalf("offest = %v, want = %v", v.Offset(), tc.index)
+		}
+	}
+}
