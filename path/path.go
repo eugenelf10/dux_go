@@ -48,6 +48,14 @@ func (p Path) IsEmpty() bool {
 	return len(p.buffer) == 0
 }
 
+func (p Path) IntoView() View {
+	return View{
+		offset: 0,
+		path:   p,
+		ok:     true,
+	}
+}
+
 func (p Path) FindParam() (View, error) {
 	for i := 0; i < len(p.buffer); i += 1 {
 		ch := p.buffer[i]
