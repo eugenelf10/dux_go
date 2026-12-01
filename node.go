@@ -1,6 +1,22 @@
 package duxgo
 
-import "github.com/eugenelf10/dux_go/path"
+import (
+	"errors"
+
+	"github.com/eugenelf10/dux_go/path"
+)
+
+var (
+	ErrPathAlreadyExists  = errors.New("path already exists")
+	ErrConflictingDynamic = errors.New("conflicting dynamic segment")
+)
+
+var (
+	ErrFoundPrefix           = errors.New("prefix before dynamic segment")
+	ErrFoundSuffix           = errors.New("suffix after dynamic segment")
+	ErrInvalidNodeSequence   = errors.New("invalid node sequence")
+	ErrNonExhaustingWildcard = errors.New("wildcard must be the last segment")
+)
 
 type NodeType uint8
 
