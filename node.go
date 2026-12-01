@@ -171,7 +171,21 @@ func (n *node[T]) resolveChild(c byte) *node[T] {
 }
 
 func (n *node[T]) removeChild(index int) node[T] {
-	return node[T]{}
+	if n.dynamicChild {
+		if index == 0 {
+			n.dynamicChild = false
+			removed := n.children[0]
+			n.children = append(n.children[:0], n.children[1:]...)
+			return removed
+		}
+		n.indices = append(n.indices[:index-1], n.indices[index:]...)
+	} else {
+		n.indices = append(n.indices[:index], n.indices[index+1:]...)
+	}
+
+	removed := n.children[index]
+	n.children = append(n.children[:index], n.children[index+1:]...)
+	return removed
 }
 
 func (n *node[T]) findChildIndex(c byte) int {
