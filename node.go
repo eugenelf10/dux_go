@@ -293,12 +293,17 @@ func (n *node[T]) cmpPath(path path.Path) cmpResult {
 }
 
 func findDiff(a, b string) int {
-	n := min(len(b), len(a))
+	n := min(len(a), len(b))
+	eqlLen := len(a) == len(b)
 
-	for i := 0; i < n; i += 1 {
+	for i := range n {
 		if a[i] != b[i] {
 			return i
 		}
+	}
+
+	if eqlLen {
+		return -1
 	}
 
 	return n
