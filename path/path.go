@@ -26,11 +26,8 @@ func (p Path) At(index int) byte {
 	return p.buffer[index]
 }
 
-func (p Path) Last() (byte, bool) {
-	if len(p.buffer) == 0 {
-		return 0, false
-	}
-	return p.buffer[len(p.buffer)-1], true
+func (p Path) Last() byte {
+	return p.buffer[len(p.buffer)-1]
 }
 
 func (p Path) After(index int) Path {
@@ -123,7 +120,7 @@ func (v View) At(index int) byte {
 	return v.path.At(index)
 }
 
-func (v View) Last() (byte, bool) {
+func (v View) Last() byte {
 	return v.path.Last()
 }
 
