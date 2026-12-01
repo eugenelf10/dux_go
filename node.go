@@ -117,7 +117,18 @@ func (from *node[T]) moveSubtree(into *node[T]) {
 }
 
 func (n *node[T]) addChild(child node[T]) *node[T] {
-	return nil
+	if child.isDynamic() {
+		n.children = append(n.children, node[T]{})
+		copy(n.children[1:], n.children)
+		n.children[0] = child
+		n.dynamicChild = true
+		return &n.children[0]
+	}
+
+	first := child.prefix.At(0)
+	n.children = append(n.children, child)
+	n.indices = append(n.indices, first)
+	return &n.children[len(n.children)-1]
 }
 
 func (n *node[T]) findChild(c byte) *node[T] {
