@@ -264,7 +264,7 @@ func (n *node[T]) cmpPath(path path.Path) cmpResult {
 			} else {
 				return cmpResult{
 					kind:      cmpPathEnded,
-					pathIndex: diffAt,
+					nodeIndex: diffAt,
 				}
 			}
 		}
@@ -278,7 +278,7 @@ func (n *node[T]) cmpPath(path path.Path) cmpResult {
 			} else {
 				return cmpResult{
 					kind:      cmpNodeEnded,
-					nodeIndex: len(n.prefix.Buffer()),
+					pathIndex: len(n.prefix.Buffer()),
 				}
 			}
 		} else {
