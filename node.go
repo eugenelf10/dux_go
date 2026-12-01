@@ -152,6 +152,10 @@ func (n *node[T]) eqlTreeExact(other *node[T]) bool {
 	return false
 }
 
+func (n *node[T]) canCompress() bool {
+	return false
+}
+
 func (n *node[T]) checkPriority() bool {
 	return false
 }
