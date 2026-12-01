@@ -132,6 +132,23 @@ func (n *node[T]) addChild(child node[T]) *node[T] {
 }
 
 func (n *node[T]) findChild(c byte) *node[T] {
+	children := n.children
+	if n.dynamicChild {
+		children = children[1:]
+	}
+
+	for i, firstChar := range n.indices {
+		if firstChar == c {
+			return &children[i]
+		}
+	}
+
+	if n.dynamicChild {
+		first := n.children[0].prefix.At(0)
+		if first == c {
+			return &n.children[0]
+		}
+	}
 	return nil
 }
 
