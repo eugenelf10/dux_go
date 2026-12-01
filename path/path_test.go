@@ -31,6 +31,13 @@ func TestFindParam(t *testing.T) {
 	}
 }
 
+func BenchmarkFindParam(b *testing.B) {
+	p := path.New("foo/{bar}/bazz")
+	for b.Loop() {
+		p.FindParam()
+	}
+}
+
 func TestFindParamError(t *testing.T) {
 	tests := []struct {
 		rawPath string
