@@ -513,12 +513,18 @@ func (cw *compareWalker[T]) next() (walkerEntry[T], bool) {
 
 func (cw *compareWalker[T]) last() (walkerEntry[T], bool) {
 	entry, exists := cw.next()
+	if !exists {
+		return walkerEntry[T]{}, false
+	}
+
 	for {
-		if !exists {
+		e, more := cw.next()
+		if !more {
 			break
 		}
-		entry, exists = cw.next()
+		entry = e
 	}
+
 	return entry, exists
 }
 
