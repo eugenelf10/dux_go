@@ -41,8 +41,114 @@ func (n node[T]) isDynamic() bool {
 	return n.nodeType == nodeTypeParam || n.nodeType == nodeTypeWildcard
 }
 
-func (n *node[T]) insert(path path.Path, value T) *node[T] {
-	return nil
+func (n *node[T]) insert(path path.Path, value T, hasValue bool) (*node[T], error) {
+	var prio int
+	if hasValue {
+		prio = 1
+	} else {
+		prio = 0
+	}
+
+	if len(n.children) == 0 && !n.hasValue {
+		err := n.populateFromPath(path, value, hasValue)
+		if err != nil {
+			return nil, err
+		}
+		return n, nil
+	}
+
+	cmpWalker := n.compareWalker(path)
+	last, _ := cmpWalker.last()
+	diff := last.cmp
+	lastNode := last.node
+
+	var inserted *node[T]
+
+	switch diff.kind {
+	case cmpDiff:
+		if lastNode.isDynamic() && diff.nodeIndex > 0 {
+			return nil, ErrConflictingDynamic
+		}
+
+		newPrefix := lastNode.prefix.Until(diff.nodeIndex)
+		tail, err := createNode(lastNode.prefix.After(diff.nodeIndex), lastNode.value, lastNode.hasValue)
+		if err != nil {
+			return nil, err
+		}
+		child, err := createNode(path.After(diff.pathIndex), value, hasValue)
+		if err != nil {
+			return nil, err
+		}
+		if child.isDynamic() && len(newPrefix.Buffer()) > 0 && newPrefix.Last() != '/' {
+			return nil, ErrFoundPrefix
+		}
+
+		lastNode.moveSubtree(&tail)
+		if diff.nodeIndex == 0 {
+			lastNode.nodeType = nodeTypeLiteral
+		}
+		lastNode.priority = tail.priority
+		lastNode.prefix = newPrefix
+		lastNode.hasValue = false
+		_ = lastNode.addChild(tail)
+		inserted = lastNode.addChild(child)
+	case cmpPathEnded:
+		if lastNode.nodeType == nodeTypeWildcard {
+			return nil, ErrNonExhaustingWildcard
+		}
+		if lastNode.isDynamic() && len(path.Buffer()) > 0 {
+			return nil, ErrConflictingDynamic
+		}
+		newPrefix := lastNode.prefix.Until(diff.nodeIndex)
+		newTail, err := createNode(lastNode.prefix.After(diff.nodeIndex), lastNode.value, lastNode.hasValue)
+		if err != nil {
+			return nil, err
+		}
+		lastNode.moveSubtree(&newTail)
+
+		lastNode.value = value
+		lastNode.hasValue = hasValue
+		lastNode.prefix = newPrefix
+		lastNode.priority = newTail.priority
+
+		if len(newPrefix.Buffer()) == 0 {
+			lastNode.nodeType = nodeTypeLiteral
+		}
+		lastNode.addChild(newTail)
+		inserted = lastNode
+	case cmpNodeEnded:
+		if lastNode.nodeType == nodeTypeWildcard {
+			return nil, ErrNonExhaustingWildcard
+		}
+
+		child, err := createNode(path.After(diff.pathIndex), value, hasValue)
+		if err != nil {
+			return nil, err
+		}
+		if lastNode.isDynamic() && child.isDynamic() {
+			return nil, ErrInvalidNodeSequence
+		}
+		if lastNode.isDynamic() && child.prefix.At(0) != '/' {
+			return nil, ErrFoundSuffix
+		}
+		if child.isDynamic() && len(lastNode.prefix.Buffer()) > 0 && lastNode.prefix.Last() != '/' {
+			return nil, ErrFoundPrefix
+		}
+		inserted = lastNode.addChild(child)
+	case cmpEqual:
+		if lastNode.hasValue {
+			return nil, ErrPathAlreadyExists
+		}
+
+		lastNode.hasValue = hasValue
+		lastNode.value = value
+
+		inserted = lastNode
+	}
+
+	n.updatePathPriority(path.Until(cmpWalker.index), prio)
+
+	return inserted, nil
 }
 
 func (n *node[T]) insertFrom(path path.Path, value T) *node[T] {
@@ -316,7 +422,15 @@ func findDiff(a, b string) int {
 }
 
 func (from *node[T]) moveSubtree(into *node[T]) {
+	into.children = from.children
+	into.indices = from.indices
+	into.dynamicChild = from.dynamicChild
+	into.priority = from.priority
 
+	from.children = nil
+	from.indices = nil
+	from.dynamicChild = false
+	from.priority = 0
 }
 
 func (n *node[T]) addChild(child node[T]) *node[T] {
@@ -411,15 +525,66 @@ func (n *node[T]) findChildIndex(c byte) int {
 }
 
 func (n *node[T]) updatePathPriority(path path.Path, delta int) {
-
+	n.priority += delta
+	w := n.compareWalker(path)
+	for {
+		entry, exists := w.next()
+		if !exists {
+			break
+		}
+		if entry.nodeIndex != -1 {
+			w.node = entry.node.updateChildPriority(entry.nodeIndex, delta)
+		} else {
+			if entry.cmp.kind != cmpEqual {
+				panic("programmer bug")
+			}
+		}
+	}
 }
 
 func (parent *node[T]) updateChildPriority(childIndex int, delta int) *node[T] {
-	return nil
+	child := &parent.children[childIndex]
+	child.priority += delta
+	if parent.dynamicChild && childIndex == 0 {
+		return child
+	}
+
+	children := parent.staticChildren()
+
+	i := childIndex
+	if parent.dynamicChild {
+		i -= 1
+	}
+
+	for ; i > 0 && children[i-1].priority < children[i].priority; i -= 1 {
+		tmp := children[i-1]
+		children[i-1] = children[i]
+		children[i] = tmp
+
+		tmpCh := parent.indices[i-1]
+		parent.indices[i-1] = parent.indices[i]
+		parent.indices[i] = tmpCh
+	}
+
+	for ; i < len(children)-1 && children[i+1].priority > children[i].priority; i += 1 {
+		tmp := children[i+1]
+		children[i+1] = children[i]
+		children[i] = tmp
+
+		tmpCh := parent.indices[i+1]
+		parent.indices[i+1] = parent.indices[i]
+		parent.indices[i] = tmpCh
+	}
+
+	return &children[i]
 }
 
 func (n *node[T]) staticChildren() []node[T] {
-	return []node[T]{}
+	if n.dynamicChild {
+		return n.children[1:]
+	} else {
+		return n.children
+	}
 }
 
 func (n *node[T]) eqlTreeExact(other *node[T]) bool {
