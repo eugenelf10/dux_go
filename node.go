@@ -58,7 +58,7 @@ func createNode[T any](prefix path.Path, value T, hasValue bool) (node[T], error
 	return n, nil
 }
 
-func (n *node[T]) populateFromPath(path path.Path, value T, hasValue bool) error {
+func (n *node[T]) populateFromPath(path path.Path, value T, hasValue bool) (err error) {
 	remaining := path.IntoView()
 
 	var prio int
@@ -67,6 +67,12 @@ func (n *node[T]) populateFromPath(path path.Path, value T, hasValue bool) error
 	} else {
 		prio = 0
 	}
+
+	defer func() {
+		if err != nil {
+			*n = node[T]{}
+		}
+	}()
 
 	wildView, err := remaining.FindParam()
 	if err != nil {
