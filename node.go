@@ -533,8 +533,9 @@ func (n *node[T]) iterator() iterator[T] {
 }
 
 type iterator[T any] struct {
-	node  *node[T]
-	stack []iteratorEntry[T]
+	node        *node[T]
+	stack       []iteratorEntry[T]
+	initialized bool
 }
 
 type iteratorEntry[T any] struct {
@@ -543,5 +544,24 @@ type iteratorEntry[T any] struct {
 }
 
 func (cw *iterator[T]) next() (iteratorEntry[T], bool) {
-	return iteratorEntry[T]{}, false
+	if !cw.initialized {
+		cw.stack = append(cw.stack, iteratorEntry[T]{node: cw.node, depth: 0})
+		cw.initialized = true
+	}
+
+	if len(cw.stack) == 0 {
+		return iteratorEntry[T]{}, false
+	}
+
+	e := cw.stack[len(cw.stack)-1]
+	cw.stack = cw.stack[:len(cw.stack)-1]
+
+	for i := range e.node.children {
+		cw.stack = append(cw.stack, iteratorEntry[T]{
+			node:  &e.node.children[i],
+			depth: e.depth + 1,
+		})
+	}
+
+	return e, true
 }
