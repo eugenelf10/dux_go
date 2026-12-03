@@ -545,7 +545,15 @@ func (n *node[T]) compress() bool {
 }
 
 func (n *node[T]) findNode(path path.Path) *node[T] {
-	return nil
+	walker := n.compareWalker(path)
+	last, exists := walker.last()
+	if !exists {
+		return nil
+	}
+	if last.cmp.kind != cmpEqual {
+		return nil
+	}
+	return last.node
 }
 
 type cmpKind uint8
