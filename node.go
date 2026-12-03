@@ -624,7 +624,10 @@ func (n *node[T]) eqlTreeExact(other *node[T]) bool {
 }
 
 func (n *node[T]) canCompress() bool {
-	return false
+	return len(n.children) == 1 &&
+		!n.hasValue &&
+		!n.isDynamic() &&
+		!n.dynamicChild
 }
 
 func (n *node[T]) checkPriority() bool {
