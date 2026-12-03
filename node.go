@@ -19,7 +19,7 @@ var (
 	ErrNonExhaustingWildcard = errors.New("wildcard must be the last segment")
 )
 
-type NodeType uint8
+type nodeType uint8
 
 const (
 	nodeTypeLiteral = iota
@@ -31,7 +31,7 @@ type node[T any] struct {
 	prefix       path.Path
 	value        T
 	hasValue     bool
-	nodeType     NodeType
+	nodeType     nodeType
 	dynamicChild bool
 	priority     int
 	children     []node[T]
@@ -356,7 +356,7 @@ func (n *node[T]) removePathAndCompress(path path.Path) (*node[T], bool) {
 
 func (n *node[T]) removePath(path path.Path) (*node[T], bool) {
 	lastNode := n
-	fork := Fork[T]{
+	f := fork[T]{
 		node:       n,
 		childIndex: 0,
 	}
@@ -393,7 +393,7 @@ func (n *node[T]) removePath(path path.Path) (*node[T], bool) {
 			w.node = e.node.updateChildPriority(childIndex, prio)
 			updatedIndex := e.node.findChildIndex(ch)
 			if len(e.node.children) >= 2 || e.node.hasValue {
-				fork = Fork[T]{
+				f = fork[T]{
 					node:       e.node,
 					childIndex: updatedIndex,
 				}
@@ -406,7 +406,7 @@ func (n *node[T]) removePath(path path.Path) (*node[T], bool) {
 		}
 	}
 
-	return lastNode.remove(fork), prio != 0
+	return lastNode.remove(f), prio != 0
 }
 
 func (n *node[T]) removeFrom(prefix path.Path) (*node[T], bool) {
@@ -422,7 +422,7 @@ func (n *node[T]) removeFrom(prefix path.Path) (*node[T], bool) {
 	}
 
 	lastNode := child
-	fork := Fork[T]{
+	f := fork[T]{
 		node:       n,
 		childIndex: n.findChildIndex(prefix.At(0)),
 	}
@@ -461,7 +461,7 @@ func (n *node[T]) removeFrom(prefix path.Path) (*node[T], bool) {
 			w.node = e.node.updateChildPriority(childIndex, prio)
 			updatedIndex := e.node.findChildIndex(ch)
 			if len(e.node.children) >= 2 || e.node.hasValue {
-				fork = Fork[T]{
+				f = fork[T]{
 					node:       e.node,
 					childIndex: updatedIndex,
 				}
@@ -474,31 +474,31 @@ func (n *node[T]) removeFrom(prefix path.Path) (*node[T], bool) {
 		}
 	}
 
-	return lastNode.remove(fork), prio != 0
+	return lastNode.remove(f), prio != 0
 }
 
-type Fork[T any] struct {
+type fork[T any] struct {
 	node       *node[T]
 	childIndex int
 }
 
-func (toRemove *node[T]) remove(fork Fork[T]) *node[T] {
+func (toRemove *node[T]) remove(f fork[T]) *node[T] {
 	toRemove.hasValue = false
-	if fork.node == toRemove && len(fork.node.children) == 0 {
+	if f.node == toRemove && len(f.node.children) == 0 {
 		*toRemove = node[T]{}
 		return nil
 	}
 
 	if len(toRemove.children) == 0 {
-		_ = fork.node.removeChild(fork.childIndex)
+		_ = f.node.removeChild(f.childIndex)
 
-		if !fork.node.hasValue && len(fork.node.children) == 0 {
-			*fork.node = node[T]{}
+		if !f.node.hasValue && len(f.node.children) == 0 {
+			*f.node = node[T]{}
 			return nil
 		}
 
-		if fork.node.canCompress() {
-			return fork.node
+		if f.node.canCompress() {
+			return f.node
 		} else {
 			return nil
 		}
