@@ -357,6 +357,9 @@ type Param struct {
 	value string
 }
 
+func (p *Param) Key() string   { return p.key }
+func (p *Param) Value() string { return p.value }
+
 func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 	cur := n
 	remaining := p.IntoView()
