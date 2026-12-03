@@ -346,9 +346,155 @@ mutateHeadFinish:
 	}
 }
 
-func (n *node[T]) match(path path.Path) (T, bool) {
-	var res T
-	return res, true
+type dynStackEntry[T any] struct {
+	remaining path.View
+	paramsLen int
+	node      *node[T]
+}
+
+type Param struct {
+	key   string
+	value string
+}
+
+func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
+	cur := n
+	remaining := p.IntoView()
+	var dynSibStack []dynStackEntry[T]
+	var params []Param = nil
+
+	for {
+		switch cur.nodeType {
+		case nodeTypeLiteral:
+			{
+				if strings.HasPrefix(remaining.Buffer(), cur.prefix.Buffer()) {
+					prefixLen := len(cur.prefix.Buffer())
+					if len(remaining.Buffer()) > prefixLen {
+						remaining = remaining.After(prefixLen)
+						child := cur.resolveChild(remaining.At(0))
+						if child == nil {
+							goto finishAttemptLiteral
+						}
+						if cur.dynamicChild && !child.isDynamic() {
+							var paramsLen int
+							if needParams {
+								paramsLen = len(params)
+							} else {
+								paramsLen = 0
+							}
+							dynSibStack = append(dynSibStack, dynStackEntry[T]{
+								node:      &cur.children[0],
+								paramsLen: paramsLen,
+								remaining: remaining,
+							})
+						}
+						cur = child
+						continue
+					} else {
+						remaining = remaining.After(prefixLen)
+						if cur.hasValue {
+							return cur.value, params, true
+						}
+						if cur.dynamicChild {
+							cur = &cur.children[0]
+							continue
+						}
+						goto finishAttemptLiteral
+					}
+				}
+
+			finishAttemptLiteral:
+				if len(dynSibStack) > 0 {
+					dyn := dynSibStack[len(dynSibStack)-1]
+					dynSibStack = dynSibStack[:len(dynSibStack)-1]
+					cur = dyn.node
+					remaining = dyn.remaining
+					if needParams {
+						params = params[:dyn.paramsLen]
+					}
+					continue
+				}
+
+				var empty T
+				return empty, params, false
+			}
+		case nodeTypeParam:
+			{
+				end := strings.IndexByte(remaining.Buffer(), '/')
+				if end == -1 {
+					end = len(remaining.Buffer())
+				}
+
+				var childIndex int
+				if needParams {
+					key := cur.prefix.Buffer()[1 : len(cur.prefix.Buffer())-1]
+					value := remaining.Buffer()[:end]
+					entry := Param{
+						key:   key,
+						value: value,
+					}
+					params = append(params, entry)
+
+				}
+				if end == len(remaining.Buffer()) {
+					if cur.hasValue {
+						return cur.value, params, true
+					}
+					goto finishAttemptParam
+				}
+				remaining = remaining.After(end)
+				childIndex = cur.findChildIndex(remaining.At(0))
+				if childIndex == -1 {
+					goto finishAttemptParam
+				}
+
+				cur = &cur.children[childIndex]
+				continue
+
+			finishAttemptParam:
+				if len(dynSibStack) > 0 {
+					dyn := dynSibStack[len(dynSibStack)-1]
+					dynSibStack = dynSibStack[:len(dynSibStack)-1]
+					cur = dyn.node
+					remaining = dyn.remaining
+					if needParams {
+						params = params[:dyn.paramsLen]
+					}
+					continue
+				}
+
+				var empty T
+				return empty, params, false
+			}
+		case nodeTypeWildcard:
+			if !cur.hasValue {
+				if len(dynSibStack) > 0 {
+					dyn := dynSibStack[len(dynSibStack)-1]
+					dynSibStack = dynSibStack[:len(dynSibStack)-1]
+					cur = dyn.node
+					remaining = dyn.remaining
+					if needParams {
+						params = params[:dyn.paramsLen]
+					}
+					continue
+				}
+				var empty T
+				return empty, params, false
+			} else {
+				if needParams {
+					key := cur.prefix.Buffer()[2 : len(cur.prefix.Buffer())-1]
+					value := remaining.Buffer()
+					entry := Param{
+						key:   key,
+						value: value,
+					}
+					params = append(params, entry)
+				}
+
+				return cur.value, params, true
+			}
+		}
+	}
 }
 
 func (n *node[T]) removePathAndCompress(path path.Path) bool {
