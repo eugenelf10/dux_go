@@ -511,7 +511,22 @@ func (toRemove *node[T]) remove(f fork[T]) *node[T] {
 	}
 }
 
-func (n *node[T]) compressAll() {}
+func (n *node[T]) compressAll() {
+	stack := []*node[T]{n}
+
+	for len(stack) > 0 {
+		last := len(stack) - 1
+		entry := stack[last]
+		stack = stack[:last]
+
+		if entry.compress() {
+			stack = append(stack, entry)
+		}
+		for i := range entry.children {
+			stack = append(stack, &entry.children[i])
+		}
+	}
+}
 
 func (n *node[T]) compress() bool {
 	if !n.canCompress() {
