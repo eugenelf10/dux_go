@@ -2,6 +2,7 @@ package duxgo
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 
 	"github.com/eugenelf10/dux_go/path"
@@ -796,7 +797,33 @@ func (n *node[T]) staticChildren() []node[T] {
 }
 
 func (n *node[T]) eqlTreeExact(other *node[T]) bool {
-	return false
+	if n.prefix.Buffer() != other.prefix.Buffer() ||
+		n.hasValue != other.hasValue ||
+		n.nodeType != other.nodeType ||
+		n.priority != other.priority ||
+		len(n.children) != len(other.children) ||
+		n.dynamicChild != other.dynamicChild ||
+		len(n.indices) != len(other.indices) {
+		return false
+	}
+
+	if n.hasValue && !reflect.DeepEqual(n.value, other.value) {
+		return false
+	}
+
+	for i := range n.indices {
+		if n.indices[i] != other.indices[i] {
+			return false
+		}
+	}
+
+	for i := range n.children {
+		if !n.children[i].eqlTreeExact(&other.children[i]) {
+			return false
+		}
+	}
+
+	return true
 }
 
 func (n *node[T]) canCompress() bool {
