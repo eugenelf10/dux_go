@@ -845,7 +845,71 @@ func (n *node[T]) checkPriority() bool {
 }
 
 func (n *node[T]) isValidTree() bool {
-	return false
+	it := n.iterator()
+	for {
+		e, exists := it.next()
+		if !exists {
+			break
+		}
+
+		cur := e.node
+		if cur.nodeType == nodeTypeWildcard && len(cur.children) != 0 {
+			return false
+		}
+		if cur.canCompress() {
+			return false
+		}
+		if !cur.checkPriority() {
+			return false
+		}
+
+		p := cur.prefix.Buffer()
+		switch cur.nodeType {
+		case nodeTypeParam:
+			if len(p) < 2 || p[0] != '{' || p[1] == '*' || p[len(p)-1] != '}' {
+				return false
+			}
+		case nodeTypeWildcard:
+			if len(p) < 3 || !strings.HasPrefix(p, "{*") || p[len(p)-1] != '}' {
+				return false
+			}
+		case nodeTypeLiteral:
+			if strings.IndexByte(p, '{') != -1 {
+				return false
+			}
+		}
+
+		indices := cur.indices
+		children := cur.children
+		static := cur.staticChildren()
+		if cur.dynamicChild {
+			if len(children) == 0 || !children[0].isDynamic() {
+				return false
+			}
+		}
+		if len(indices) != len(static) {
+			return false
+		}
+		for i, firstChar := range indices {
+			child := static[i]
+			if child.isDynamic() {
+				return false
+			}
+			if len(child.prefix.Buffer()) == 0 {
+				return false
+			}
+			if firstChar != child.prefix.At(0) {
+				return false
+			}
+			for j := 0; j < i; j++ {
+				if indices[j] == firstChar {
+					return false
+				}
+			}
+		}
+	}
+
+	return true
 }
 
 func (n *node[T]) compareWalker(path path.Path) compareWalker[T] {
