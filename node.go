@@ -366,8 +366,33 @@ type Fork[T any] struct {
 	childIndex int
 }
 
-func (n *node[T]) remove(path path.Path, fork Fork[T]) (*node[T], bool) {
-	return nil, true
+func (toRemove *node[T]) remove(fork Fork[T]) *node[T] {
+	toRemove.hasValue = false
+	if fork.node == toRemove && len(fork.node.children) == 0 {
+		*toRemove = node[T]{}
+		return nil
+	}
+
+	if len(toRemove.children) == 0 {
+		_ = fork.node.removeChild(fork.childIndex)
+
+		if !fork.node.hasValue && len(fork.node.children) == 0 {
+			*fork.node = node[T]{}
+			return nil
+		}
+
+		if fork.node.canCompress() {
+			return fork.node
+		} else {
+			return nil
+		}
+	}
+
+	if toRemove.canCompress() {
+		return toRemove
+	} else {
+		return nil
+	}
 }
 
 func (n *node[T]) compressAll() {}
