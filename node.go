@@ -409,8 +409,72 @@ func (n *node[T]) removePath(path path.Path) (*node[T], bool) {
 	return lastNode.remove(fork), prio != 0
 }
 
-func (n *node[T]) removeFrom(path path.Path) (*node[T], bool) {
-	return nil, true
+func (n *node[T]) removeFrom(prefix path.Path) (*node[T], bool) {
+	if len(prefix.Buffer()) == 0 {
+		hadValue := n.hasValue
+		n.hasValue = false
+		return nil, hadValue
+	}
+
+	child := n.findChild(prefix.At(0))
+	if child == nil {
+		return nil, false
+	}
+
+	lastNode := child
+	fork := Fork[T]{
+		node:       n,
+		childIndex: n.findChildIndex(prefix.At(0)),
+	}
+
+	w := child.compareWalker(prefix)
+	last, _ := w.last()
+	if last.cmp.kind != cmpEqual {
+		return nil, false
+	}
+
+	var prio int
+	if last.node.hasValue {
+		prio = -1
+	} else {
+		prio = 0
+	}
+	child.priority += prio
+
+	w = child.compareWalker(prefix)
+
+	for {
+		e, exists := w.next()
+		if !exists {
+			break
+		}
+
+		switch e.cmp.kind {
+		case cmpDiff, cmpPathEnded:
+			panic("programmer bug")
+		case cmpNodeEnded:
+			if e.nodeIndex == -1 {
+				return nil, false
+			}
+			childIndex := e.nodeIndex
+			ch := e.node.children[childIndex].prefix.At(0)
+			w.node = e.node.updateChildPriority(childIndex, prio)
+			updatedIndex := e.node.findChildIndex(ch)
+			if len(e.node.children) >= 2 || e.node.hasValue {
+				fork = Fork[T]{
+					node:       e.node,
+					childIndex: updatedIndex,
+				}
+			}
+			lastNode = e.node
+		case cmpEqual:
+			lastNode = e.node
+		default:
+			panic("programmer bug")
+		}
+	}
+
+	return lastNode.remove(fork), prio != 0
 }
 
 type Fork[T any] struct {
