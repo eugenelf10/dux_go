@@ -524,7 +524,7 @@ func (n *node[T]) compress() bool {
 	n.prefix = path.New(newPathRaw)
 	n.value = childCopy.value
 	n.hasValue = childCopy.hasValue
-	childCopy.moveSubtree(n);
+	childCopy.moveSubtree(n)
 
 	return true
 }
