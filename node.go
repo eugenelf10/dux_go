@@ -351,8 +351,12 @@ func (n *node[T]) match(path path.Path) (T, bool) {
 	return res, true
 }
 
-func (n *node[T]) removePathAndCompress(path path.Path) (*node[T], bool) {
-	return nil, true
+func (n *node[T]) removePathAndCompress(path path.Path) bool {
+	toCompress, removed := n.removePath(path)
+	if !toCompress.compress() {
+		panic("programmer bug")
+	}
+	return removed
 }
 
 func (n *node[T]) removePath(path path.Path) (*node[T], bool) {
