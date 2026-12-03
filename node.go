@@ -2,6 +2,7 @@ package duxgo
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/eugenelf10/dux_go/path"
 )
@@ -449,6 +450,18 @@ func (toRemove *node[T]) remove(fork Fork[T]) *node[T] {
 func (n *node[T]) compressAll() {}
 
 func (n *node[T]) compress() bool {
+	if !n.canCompress() {
+		return false
+	}
+
+	childCopy := n.children[0]
+	n.children = n.children[:1]
+	newPathRaw := strings.Join([]string{n.prefix.Buffer(), childCopy.prefix.Buffer()}, "")
+	n.prefix = path.New(newPathRaw)
+	n.value = childCopy.value
+	n.hasValue = childCopy.hasValue
+	childCopy.moveSubtree(n);
+
 	return true
 }
 
