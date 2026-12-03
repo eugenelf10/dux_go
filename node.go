@@ -455,7 +455,7 @@ func (n *node[T]) compress() bool {
 	}
 
 	childCopy := n.children[0]
-	n.children = n.children[:1]
+	n.children = n.children[1:]
 	newPathRaw := strings.Join([]string{n.prefix.Buffer(), childCopy.prefix.Buffer()}, "")
 	n.prefix = path.New(newPathRaw)
 	n.value = childCopy.value
