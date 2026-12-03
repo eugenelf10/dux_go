@@ -834,7 +834,14 @@ func (n *node[T]) canCompress() bool {
 }
 
 func (n *node[T]) checkPriority() bool {
-	return false
+	sum := 0
+	if n.hasValue {
+		sum++
+	}
+	for i := range n.children {
+		sum += n.children[i].priority
+	}
+	return sum == n.priority
 }
 
 func (n *node[T]) isValidTree() bool {
