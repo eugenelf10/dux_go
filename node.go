@@ -499,7 +499,7 @@ func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 
 func (n *node[T]) removePathAndCompress(path path.Path) bool {
 	toCompress, removed := n.removePath(path)
-	if !toCompress.compress() {
+	if toCompress != nil && !toCompress.compress() {
 		panic("programmer bug")
 	}
 	return removed
