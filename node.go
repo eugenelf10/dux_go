@@ -354,7 +354,58 @@ func (n *node[T]) removePathAndCompress(path path.Path) (*node[T], bool) {
 }
 
 func (n *node[T]) removePath(path path.Path) (*node[T], bool) {
-	return nil, true
+	lastNode := n
+	fork := Fork[T]{
+		node:       n,
+		childIndex: 0,
+	}
+
+	w := n.compareWalker(path)
+	last, _ := w.last()
+	if last.cmp.kind != cmpEqual {
+		return nil, false
+	}
+
+	var prio int
+	if last.node.hasValue {
+		prio = -1
+	} else {
+		prio = 0
+	}
+
+	n.priority += prio
+
+	w = n.compareWalker(path)
+
+	for {
+		e, exists := w.next()
+		if !exists {
+			break
+		}
+
+		switch e.cmp.kind {
+		case cmpDiff, cmpPathEnded:
+			panic("programmer bug")
+		case cmpNodeEnded:
+			childIndex := e.nodeIndex
+			ch := e.node.children[childIndex].prefix.At(0)
+			w.node = e.node.updateChildPriority(childIndex, prio)
+			updatedIndex := e.node.findChildIndex(ch)
+			if len(e.node.children) >= 2 || e.node.hasValue {
+				fork = Fork[T]{
+					node:       e.node,
+					childIndex: updatedIndex,
+				}
+			}
+			lastNode = e.node
+		case cmpEqual:
+			lastNode = e.node
+		default:
+			panic("programmer bug")
+		}
+	}
+
+	return lastNode.remove(fork), prio != 0
 }
 
 func (n *node[T]) removeFrom(path path.Path) (*node[T], bool) {
