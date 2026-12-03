@@ -151,8 +151,40 @@ func (n *node[T]) insert(path path.Path, value T, hasValue bool) (*node[T], erro
 	return inserted, nil
 }
 
-func (n *node[T]) insertFrom(path path.Path, value T) *node[T] {
-	return nil
+func (n *node[T]) insertFrom(path path.Path, value T, hasValue bool) (*node[T], error) {
+	if n.nodeType == nodeTypeWildcard {
+		return nil, ErrNonExhaustingWildcard
+	}
+	if len(path.Buffer()) == 0 {
+		if n.hasValue {
+			return nil, ErrPathAlreadyExists
+		}
+		n.hasValue = hasValue
+		n.value = value
+		return n, nil
+	}
+
+	child := n.findChild(path.At(0))
+	if child != nil {
+		return child.insert(path, value, hasValue)
+	} else {
+		child, err := createNode(path, value, hasValue)
+		if err != nil {
+			return nil, err
+		}
+		if n.isDynamic() && child.isDynamic() {
+			return nil, ErrInvalidNodeSequence
+		}
+		if n.isDynamic() && child.prefix.At(0) != '/' {
+			return nil, ErrFoundSuffix
+		}
+		if child.isDynamic() && len(n.prefix.Buffer()) > 0 && n.prefix.Last() != '/' {
+			return nil, ErrFoundPrefix
+		}
+
+		inserted := n.addChild(child)
+		return inserted, nil
+	}
 }
 
 func createNode[T any](prefix path.Path, value T, hasValue bool) (node[T], error) {
