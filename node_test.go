@@ -1,0 +1,183 @@
+package duxgo
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/eugenelf10/dux_go/path"
+)
+
+type paramPair struct {
+	key   string
+	value string
+}
+
+func insertOK(t *testing.T, root *node[string], p, value string) {
+	t.Helper()
+	if _, err := root.insert(path.New(p), value, true); err != nil {
+		t.Fatalf("insert %q: %v", p, err)
+	}
+}
+
+func insertNoValue(t *testing.T, root *node[string], p string) {
+	t.Helper()
+	if _, err := root.insert(path.New(p), "", false); err != nil {
+		t.Fatalf("insert %q without value: %v", p, err)
+	}
+}
+
+func buildTree(t *testing.T, pairs [][2]string) *node[string] {
+	t.Helper()
+	root := &node[string]{}
+	for _, kv := range pairs {
+		insertOK(t, root, kv[0], kv[1])
+	}
+	return root
+}
+
+func matchValue(t *testing.T, root *node[string], p, want string) {
+	t.Helper()
+	got, _, ok := root.match(path.New(p), false)
+	if !ok || got != want {
+		t.Fatalf("match %q = (%q, %v), want (%q, true)", p, got, ok, want)
+	}
+}
+
+func matchNone(t *testing.T, root *node[string], p string) {
+	t.Helper()
+	if got, _, ok := root.match(path.New(p), false); ok {
+		t.Fatalf("match %q = (%q, true), want no match", p, got)
+	}
+}
+
+func matchWithParams(t *testing.T, root *node[string], p, wantValue string, wantParams []paramPair) {
+	t.Helper()
+	got, params, ok := root.match(path.New(p), true)
+	if !ok || got != wantValue {
+		t.Fatalf("match %q = (%q, %v), want (%q, true)", p, got, ok, wantValue)
+	}
+	if len(params) != len(wantParams) {
+		t.Fatalf("match %q params = %v, want %v", p, params, wantParams)
+	}
+	for i := range params {
+		if params[i].Key() != wantParams[i].key || params[i].Value() != wantParams[i].value {
+			t.Fatalf("match %q param %d = (%q, %q), want (%q, %q)",
+				p, i, params[i].Key(), params[i].Value(), wantParams[i].key, wantParams[i].value)
+		}
+	}
+}
+
+func treeString(n *node[string]) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%q/%d/%v/%v/%v/%d/%v:[", n.prefix.Buffer(), n.nodeType, n.hasValue, n.value, n.dynamicChild, n.priority, n.indices)
+	for i := range n.children {
+		b.WriteString(treeString(&n.children[i]))
+	}
+	b.WriteString("]")
+	return b.String()
+}
+
+func TestInsert(t *testing.T) {
+	t.Run("into root", func(t *testing.T) {
+		root := &node[string]{}
+		if !root.isValidTree() {
+			t.Fatal("empty tree invalid")
+		}
+		insertOK(t, root, "/hello/world", "1")
+		if !root.hasValue || root.value != "1" || len(root.children) != 0 || len(root.indices) != 0 ||
+			root.dynamicChild || root.prefix.Buffer() != "/hello/world" {
+			t.Fatalf("unexpected root: %s", treeString(root))
+		}
+		if !root.isValidTree() {
+			t.Fatal("tree invalid after insert into root")
+		}
+	})
+
+	t.Run("mixed routes", func(t *testing.T) {
+		root := &node[string]{}
+		paths := []string{
+			"{dyn}/foo/bar",
+			"{dyn}/foother",
+			"{dyn}/foo/bazz",
+			"{dyn}/foo/ba",
+			"/foo/{param}/bar",
+			"/foo/{param}/bazz",
+			"/foo/{param}",
+			"other/long/path",
+			"other/long",
+			"other/longappend",
+		}
+		values := []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}
+		for i, p := range paths {
+			insertOK(t, root, p, values[i])
+		}
+		queries := []string{
+			"param/foo/bar",
+			"otherparam/foother",
+			"anotherparam/foo/bazz",
+			"12345/foo/ba",
+			"/foo/{param}/bar",
+			"/foo/{param}/bazz",
+			"/foo/{param}",
+			"other/long/path",
+			"other/long",
+			"other/longappend",
+		}
+		for i, p := range queries {
+			matchValue(t, root, p, values[i])
+		}
+		if !root.isValidTree() {
+			t.Fatal("tree invalid after mixed inserts")
+		}
+	})
+
+	t.Run("leading param with literal sibling and empty route", func(t *testing.T) {
+		root := &node[string]{}
+		insertOK(t, root, "{de}", "512")
+		insertOK(t, root, "/other", "11")
+		insertOK(t, root, "", "22")
+		if !root.isValidTree() {
+			t.Fatal("tree invalid")
+		}
+		matchWithParams(t, root, "anything", "512", []paramPair{{"de", "anything"}})
+		matchWithParams(t, root, "", "22", nil)
+		matchValue(t, root, "/other", "11")
+		matchNone(t, root, "/anything")
+	})
+
+	t.Run("empty literal after param route", func(t *testing.T) {
+		root := &node[string]{}
+		insertOK(t, root, "{de}", "512")
+		insertNoValue(t, root, "")
+		insertOK(t, root, "", "22")
+		if !root.isValidTree() {
+			t.Fatal("tree invalid")
+		}
+		matchWithParams(t, root, "anything", "512", []paramPair{{"de", "anything"}})
+		matchWithParams(t, root, "", "22", nil)
+	})
+
+	t.Run("empty path before or after leading param", func(t *testing.T) {
+		a := &node[string]{}
+		insertOK(t, a, "{de}", "512")
+		insertOK(t, a, "", "22")
+
+		b := &node[string]{}
+		insertOK(t, b, "", "22")
+		insertOK(t, b, "{de}", "512")
+
+		if !a.eqlTreeExact(b) {
+			t.Fatal("trees differ")
+		}
+	})
+
+	t.Run("wildcard twice", func(t *testing.T) {
+		root := &node[string]{}
+		insertOK(t, root, "{*wild}", "15")
+		if _, err := root.insert(path.New("{*wild}"), "62", true); !errors.Is(err, ErrPathAlreadyExists) {
+			t.Fatalf("second wildcard insert: got %v, want ErrPathAlreadyExists", err)
+		}
+	})
+}
