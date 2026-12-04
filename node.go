@@ -459,9 +459,9 @@ func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 		case nodeTypeParam:
 			{
 				remBuf := remaining.Buffer()
-				end := strings.IndexByte(remBuf, '/')
-				if end == -1 {
-					end = len(remBuf)
+				end := 0
+				for end < len(remBuf) && remBuf[end] != '/' {
+					end++
 				}
 
 				var childIndex int
