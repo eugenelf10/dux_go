@@ -289,7 +289,9 @@ func BenchmarkMatch(b *testing.B) {
 	r := newBenchRouter(b)
 	sweep := func() {
 		for _, p := range benchMatchPaths {
-			v, _, ok := r.Match(p)
+			ps := r.getParams()
+			v, ok := r.MatchInto(p, ps)
+			r.putParams(ps)
 			if !ok || !v {
 				b.Fatalf("no match for %q", p)
 			}
