@@ -34,10 +34,10 @@ type node[T any] struct {
 	hasValue     bool
 	nodeType     nodeType
 	dynamicChild bool
-	priority     int
-	maxParams    int
+	maxParams    uint8
+	priority     int32
 	children     []node[T]
-	indices      []byte
+	indices      string
 }
 
 func (n node[T]) isDynamic() bool {
@@ -64,8 +64,8 @@ func (n *node[T]) updateMaxParams(p path.Path, count int) {
 		if !exists {
 			break
 		}
-		if e.node.maxParams < count {
-			e.node.maxParams = count
+		if int(e.node.maxParams) < count {
+			e.node.maxParams = uint8(count)
 		}
 	}
 }
@@ -255,7 +255,7 @@ func (n *node[T]) populateFromPath(path path.Path, value T, hasValue bool) (err 
 		n.prefix = remaining.Path()
 		n.value = value
 		n.hasValue = hasValue
-		n.priority = prio
+		n.priority = int32(prio)
 		n.nodeType = nodeTypeLiteral
 		return nil
 	}
@@ -265,7 +265,7 @@ func (n *node[T]) populateFromPath(path path.Path, value T, hasValue bool) (err 
 			return ErrFoundPrefix
 		}
 		n.prefix = remaining.Path().Until(wildView.Offset())
-		n.priority = prio
+		n.priority = int32(prio)
 		n.nodeType = nodeTypeLiteral
 		remaining = remaining.After(wildView.Offset())
 		goto mutateHeadFinish
@@ -279,13 +279,13 @@ func (n *node[T]) populateFromPath(path path.Path, value T, hasValue bool) (err 
 		n.prefix = remaining.Path()
 		n.value = value
 		n.hasValue = hasValue
-		n.priority = prio
+		n.priority = int32(prio)
 		n.nodeType = nodeTypeWildcard
 		return nil
 	}
 
 	n.prefix = wildView.Path()
-	n.priority = prio
+	n.priority = int32(prio)
 	n.nodeType = nodeTypeParam
 	remaining = remaining.After(wildView.Offset() + len(wildView.Buffer()))
 
@@ -319,7 +319,7 @@ mutateHeadFinish:
 				value:    value,
 				hasValue: hasValue,
 				nodeType: nodeTypeLiteral,
-				priority: prio,
+				priority: int32(prio),
 			}
 
 			parent = parent.addChild(child)
@@ -330,7 +330,7 @@ mutateHeadFinish:
 			child := node[T]{
 				prefix:   remaining.Path().Until(wildView.Offset()),
 				nodeType: nodeTypeLiteral,
-				priority: prio,
+				priority: int32(prio),
 			}
 			parent = parent.addChild(child)
 			remaining = remaining.After(wildView.Offset())
@@ -354,7 +354,7 @@ mutateHeadFinish:
 				value:    value,
 				hasValue: hasValue,
 				nodeType: nodeTypeWildcard,
-				priority: prio,
+				priority: int32(prio),
 			}
 			parent = parent.addChild(child)
 			return nil
@@ -364,7 +364,7 @@ mutateHeadFinish:
 			child := node[T]{
 				prefix:   wildView.Path(),
 				nodeType: nodeTypeParam,
-				priority: prio,
+				priority: int32(prio),
 			}
 			parent = parent.addChild(child)
 			remaining = remaining.After(len(wildView.Buffer()))
@@ -470,7 +470,7 @@ func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 						value: value,
 					}
 					if params == nil {
-						params = make([]Param, cur.maxParams)
+						params = make([]Param, int(cur.maxParams))
 						params = params[:0]
 					}
 					params = append(params, entry)
@@ -529,7 +529,7 @@ func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 						value: value,
 					}
 					if params == nil {
-						params = make([]Param, cur.maxParams)
+						params = make([]Param, int(cur.maxParams))
 						params = params[:0]
 					}
 					params = append(params, entry)
@@ -569,7 +569,7 @@ func (n *node[T]) removePath(path path.Path) (*node[T], bool) {
 		prio = 0
 	}
 
-	n.priority += prio
+	n.priority += int32(prio)
 
 	w = n.compareWalker(path)
 
@@ -634,7 +634,7 @@ func (n *node[T]) removeFrom(prefix path.Path) (*node[T], bool) {
 	} else {
 		prio = 0
 	}
-	child.priority += prio
+	child.priority += int32(prio)
 
 	w = child.compareWalker(prefix)
 
@@ -831,7 +831,7 @@ func (from *node[T]) moveSubtree(into *node[T]) {
 	into.priority = from.priority
 
 	from.children = nil
-	from.indices = nil
+	from.indices = ""
 	from.dynamicChild = false
 	from.priority = 0
 }
@@ -847,7 +847,7 @@ func (n *node[T]) addChild(child node[T]) *node[T] {
 
 	first := child.prefix.At(0)
 	n.children = append(n.children, child)
-	n.indices = append(n.indices, first)
+	n.indices += string(first)
 	return &n.children[len(n.children)-1]
 }
 
@@ -857,7 +857,8 @@ func (n *node[T]) findChild(c byte) *node[T] {
 		children = children[1:]
 	}
 
-	for i, firstChar := range n.indices {
+	for i := 0; i < len(n.indices); i++ {
+		firstChar := n.indices[i]
 		if firstChar == c {
 			return &children[i]
 		}
@@ -878,7 +879,8 @@ func (n *node[T]) resolveChild(c byte) *node[T] {
 		children = children[1:]
 	}
 
-	for i, firstChar := range n.indices {
+	for i := 0; i < len(n.indices); i++ {
+		firstChar := n.indices[i]
 		if firstChar == c {
 			return &children[i]
 		}
@@ -898,9 +900,9 @@ func (n *node[T]) removeChild(index int) node[T] {
 			n.children = append(n.children[:0], n.children[1:]...)
 			return removed
 		}
-		n.indices = append(n.indices[:index-1], n.indices[index:]...)
+		n.indices = n.indices[:index-1] + n.indices[index:]
 	} else {
-		n.indices = append(n.indices[:index], n.indices[index+1:]...)
+		n.indices = n.indices[:index] + n.indices[index+1:]
 	}
 
 	removed := n.children[index]
@@ -909,7 +911,8 @@ func (n *node[T]) removeChild(index int) node[T] {
 }
 
 func (n *node[T]) findChildIndex(c byte) int {
-	for i, firstChar := range n.indices {
+	for i := 0; i < len(n.indices); i++ {
+		firstChar := n.indices[i]
 		if firstChar == c {
 			if n.dynamicChild {
 				return i + 1
@@ -928,7 +931,7 @@ func (n *node[T]) findChildIndex(c byte) int {
 }
 
 func (n *node[T]) updatePathPriority(path path.Path, delta int) {
-	n.priority += delta
+	n.priority += int32(delta)
 	w := n.compareWalker(path)
 	for {
 		entry, exists := w.next()
@@ -947,7 +950,7 @@ func (n *node[T]) updatePathPriority(path path.Path, delta int) {
 
 func (parent *node[T]) updateChildPriority(childIndex int, delta int) *node[T] {
 	child := &parent.children[childIndex]
-	child.priority += delta
+	child.priority += int32(delta)
 	if parent.dynamicChild && childIndex == 0 {
 		return child
 	}
@@ -964,9 +967,9 @@ func (parent *node[T]) updateChildPriority(childIndex int, delta int) *node[T] {
 		children[i-1] = children[i]
 		children[i] = tmp
 
-		tmpCh := parent.indices[i-1]
-		parent.indices[i-1] = parent.indices[i]
-		parent.indices[i] = tmpCh
+		idx := []byte(parent.indices)
+		idx[i-1], idx[i] = idx[i], idx[i-1]
+		parent.indices = string(idx)
 	}
 
 	for ; i < len(children)-1 && children[i+1].priority > children[i].priority; i += 1 {
@@ -974,9 +977,9 @@ func (parent *node[T]) updateChildPriority(childIndex int, delta int) *node[T] {
 		children[i+1] = children[i]
 		children[i] = tmp
 
-		tmpCh := parent.indices[i+1]
-		parent.indices[i+1] = parent.indices[i]
-		parent.indices[i] = tmpCh
+		idx := []byte(parent.indices)
+		idx[i+1], idx[i] = idx[i], idx[i+1]
+		parent.indices = string(idx)
 	}
 
 	return &children[i]
@@ -1028,7 +1031,7 @@ func (n *node[T]) canCompress() bool {
 }
 
 func (n *node[T]) checkPriority() bool {
-	sum := 0
+	var sum int32
 	if n.hasValue {
 		sum++
 	}
@@ -1084,7 +1087,8 @@ func (n *node[T]) isValidTree() bool {
 		if len(indices) != len(static) {
 			return false
 		}
-		for i, firstChar := range indices {
+		for i := 0; i < len(indices); i++ {
+			firstChar := indices[i]
 			child := static[i]
 			if child.isDynamic() {
 				return false
