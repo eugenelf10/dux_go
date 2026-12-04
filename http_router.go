@@ -1,6 +1,7 @@
 package duxgo
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"sync"
@@ -8,7 +9,7 @@ import (
 	duxpath "github.com/eugenelf10/dux_go/path"
 )
 
-type HttpRouter[T any] struct {
+type HttpRouter[T http.HandlerFunc] struct {
 	trees     [9]node[T]
 	maxParams int
 	pool      sync.Pool
@@ -106,6 +107,20 @@ func (r *HttpRouter[T]) MatchNoParam(path string, method string) (T, bool) {
 		return empty, false
 	}
 	return r.trees[index].match(duxpath.New(path), nil, false)
+}
+
+type paramKey struct{}
+
+func (r *HttpRouter[T]) ServeHTTP(res http.ResponseWriter, req *http.Request) {
+	h, params, found := r.Match(req.URL.Path, req.Method)
+	if !found {
+		http.NotFound(res, req)
+		return
+	}
+	if len(params) > 0 {
+		req = req.WithContext(context.WithValue(req.Context(), paramKey{}, params))
+	}
+	h(res, req)
 }
 
 func methodIndex(m string) int {
