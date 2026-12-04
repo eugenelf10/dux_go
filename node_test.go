@@ -452,3 +452,51 @@ func TestAddChild(t *testing.T) {
 		t.Fatalf("second static child wrong: %s", treeString(&n1.children[2]))
 	}
 }
+
+func childIndexOf(parent, child *node[string]) int {
+	for i := range parent.children {
+		if &parent.children[i] == child {
+			return i
+		}
+	}
+	return -1
+}
+
+func checkChildOrder(t *testing.T, root *node[string], paths []string) {
+	t.Helper()
+	for i, p := range paths {
+		n := root.findNode(path.New(p))
+		if n == nil {
+			t.Fatalf("findNode(%q) = nil", p)
+		}
+		if got := childIndexOf(root, n); got != i {
+			t.Fatalf("%q at index %d, want %d", p, got, i)
+		}
+	}
+}
+
+func TestUpdateChildPriority(t *testing.T) {
+	root := buildTree(t, [][2]string{
+		{"/foo", "1"},
+		{"/abc", "2"},
+		{"/def", "3"},
+		{"/{*wild}", "4"},
+	})
+
+	bump := func(p string, delta int) {
+		t.Helper()
+		n := root.findNode(path.New(p))
+		if n == nil {
+			t.Fatalf("findNode(%q) = nil", p)
+		}
+		root.updateChildPriority(childIndexOf(root, n), delta)
+	}
+
+	checkChildOrder(t, root, []string{"/{*wild}", "/foo", "/abc", "/def"})
+	bump("/def", 1)
+	checkChildOrder(t, root, []string{"/{*wild}", "/def", "/foo", "/abc"})
+	bump("/abc", 1)
+	checkChildOrder(t, root, []string{"/{*wild}", "/def", "/abc", "/foo"})
+	bump("/foo", 2)
+	checkChildOrder(t, root, []string{"/{*wild}", "/foo", "/def", "/abc"})
+}
