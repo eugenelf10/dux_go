@@ -344,3 +344,70 @@ func TestMatch(t *testing.T) {
 		matchValue(t, root, "/foo/", "4")
 	})
 }
+
+func TestRemovePath(t *testing.T) {
+	t.Run("mixed routes", func(t *testing.T) {
+		root := buildTree(t, [][2]string{
+			{"/foo/bar", "5"},
+			{"/foo/bazz", "1"},
+			{"2/3", "2"},
+		})
+		if !root.isValidTree() {
+			t.Fatal("tree invalid before removals")
+		}
+		root.removePathAndCompress(path.New("/foo/bar"))
+		if !root.isValidTree() {
+			t.Fatal("tree invalid after first removal")
+		}
+		root.removePathAndCompress(path.New("2/3"))
+		for _, p := range []string{"/foo/bazz/{dyn}", "/foo/bazz/{dyn}/1", "/foo/bazz/{dyn}/2"} {
+			insertOK(t, root, p, p)
+		}
+		root.removePathAndCompress(path.New("/foo/bazz/{dyn}/2"))
+		if !root.isValidTree() {
+			t.Fatal("tree invalid after final removal")
+		}
+	})
+
+	t.Run("from root", func(t *testing.T) {
+		root := buildTree(t, [][2]string{
+			{"/foo/{dyn}/bar", "1"},
+			{"/foo/{dyn}", "2"},
+		})
+		root.removePathAndCompress(path.New("/foo/{dyn}/bar"))
+		if len(root.children) != 1 || len(root.indices) != 0 || !root.dynamicChild || root.prefix.Buffer() != "/foo/" {
+			t.Fatalf("unexpected root: %s", treeString(root))
+		}
+		child := &root.children[0]
+		if child.prefix.Buffer() != "{dyn}" || !child.hasValue || child.value != "2" ||
+			len(child.children) != 0 || len(child.indices) != 0 || child.dynamicChild {
+			t.Fatalf("unexpected child: %s", treeString(child))
+		}
+		if !root.isValidTree() {
+			t.Fatal("tree invalid")
+		}
+
+		root2 := buildTree(t, [][2]string{{"foo/", "1"}, {"{dyn}", "2"}})
+		root2.removePathAndCompress(path.New("{dyn}"))
+		if !root2.hasValue || root2.value != "1" || len(root2.children) != 0 || len(root2.indices) != 0 ||
+			root2.dynamicChild || root2.prefix.Buffer() != "foo/" {
+			t.Fatalf("unexpected root2: %s", treeString(root2))
+		}
+	})
+
+	t.Run("non existing route", func(t *testing.T) {
+		root := buildTree(t, [][2]string{
+			{"/foo/bar/bazz", "1"},
+			{"/foo/bar/{dyn}", "2"},
+		})
+		before := treeString(root)
+		for _, p := range []string{"/foo/bar/ba", "/foo/bar/", "/foo", "/foo/bar/{othername}"} {
+			if removed := root.removePathAndCompress(path.New(p)); removed {
+				t.Errorf("removePath(%q) reported removed", p)
+			}
+		}
+		if got := treeString(root); got != before {
+			t.Fatalf("tree changed:\nbefore: %s\nafter:  %s", before, got)
+		}
+	})
+}
