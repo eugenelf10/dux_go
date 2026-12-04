@@ -243,3 +243,58 @@ func TestInsertErrors(t *testing.T) {
 		}
 	})
 }
+
+func TestInsertFrom(t *testing.T) {
+	t.Run("no matching children", func(t *testing.T) {
+		r1 := buildTree(t, [][2]string{{"/foo/bar/bazz", "1"}})
+		n, err := r1.insert(path.New("/foo/bar/"), "", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = n.insertFrom(path.New("1"), "2", true); err != nil {
+			t.Fatal(err)
+		}
+		r1.priority++
+		if _, err = n.insertFrom(path.New("{dyn}"), "3", true); err != nil {
+			t.Fatal(err)
+		}
+		r1.priority++
+
+		r2 := buildTree(t, [][2]string{
+			{"/foo/bar/bazz", "1"},
+			{"/foo/bar/1", "2"},
+			{"/foo/bar/{dyn}", "3"},
+		})
+		if !r1.eqlTreeExact(r2) {
+			t.Fatalf("trees differ:\n%s\n%s", treeString(r1), treeString(r2))
+		}
+	})
+
+	t.Run("with matching children", func(t *testing.T) {
+		r1 := buildTree(t, [][2]string{{"/foo/bar/bazz", "1"}})
+		n, err := r1.insert(path.New("/foo/bar/"), "", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = n.insertFrom(path.New("bad"), "2", true); err != nil {
+			t.Fatal(err)
+		}
+		r1.priority++
+		if _, err = n.insertFrom(path.New("baloon"), "3", true); err != nil {
+			t.Fatal(err)
+		}
+		r1.priority++
+		if !n.compress() {
+			t.Fatal("compress failed")
+		}
+
+		r2 := buildTree(t, [][2]string{
+			{"/foo/bar/bazz", "1"},
+			{"/foo/bar/bad", "2"},
+			{"/foo/bar/baloon", "3"},
+		})
+		if !r1.eqlTreeExact(r2) {
+			t.Fatalf("trees differ:\n%s\n%s", treeString(r1), treeString(r2))
+		}
+	})
+}
