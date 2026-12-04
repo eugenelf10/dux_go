@@ -500,3 +500,28 @@ func TestUpdateChildPriority(t *testing.T) {
 	bump("/foo", 2)
 	checkChildOrder(t, root, []string{"/{*wild}", "/foo", "/def", "/abc"})
 }
+
+func TestEqlTreeExact(t *testing.T) {
+	r1 := &node[string]{}
+	r2 := &node[string]{}
+	if !r1.eqlTreeExact(r2) {
+		t.Fatal("empty trees differ")
+	}
+
+	insertOK(t, r1, "/foo", "1")
+	insertOK(t, r2, "/foo", "1")
+	if !r1.eqlTreeExact(r2) {
+		t.Fatal("trees with same route differ")
+	}
+
+	insertOK(t, r1, "/bar", "2")
+	insertOK(t, r2, "/bar", "2")
+	if !r1.eqlTreeExact(r2) {
+		t.Fatal("trees with same routes differ")
+	}
+
+	insertOK(t, r2, "/{param}", "3")
+	if r1.eqlTreeExact(r2) {
+		t.Fatal("trees with different routes equal")
+	}
+}
