@@ -298,3 +298,49 @@ func TestInsertFrom(t *testing.T) {
 		}
 	})
 }
+
+func TestMatch(t *testing.T) {
+	t.Run("basic", func(t *testing.T) {
+		root := buildTree(t, [][2]string{{"/foo/bazz", "1"}})
+		matchValue(t, root, "/foo/bazz", "1")
+		matchNone(t, root, "/foo/bazz/1")
+
+		insertOK(t, root, "/foo/{dyn}", "2")
+		matchValue(t, root, "/foo/bazz", "1")
+		matchNone(t, root, "/foo/bazz/1")
+		matchValue(t, root, "/foo/other", "2")
+	})
+
+	t.Run("wild param is normalized", func(t *testing.T) {
+		root := buildTree(t, [][2]string{{"/foo/{*wild}", "1"}})
+		matchWithParams(t, root, "/foo/anything", "1", []paramPair{{"wild", "anything"}})
+	})
+
+	t.Run("empty param", func(t *testing.T) {
+		root := buildTree(t, [][2]string{
+			{"/{p}/bazz", "1"},
+			{"/{p}/bar", "2"},
+			{"/{p}/", "3"},
+		})
+		matchValue(t, root, "//bazz", "1")
+		matchValue(t, root, "//bar", "2")
+		matchValue(t, root, "//", "3")
+		matchNone(t, root, "/")
+
+		insertOK(t, root, "/{p}", "15")
+		matchValue(t, root, "/", "15")
+		insertOK(t, root, "/", "16")
+		matchValue(t, root, "/", "16")
+	})
+
+	t.Run("last empty param", func(t *testing.T) {
+		root := buildTree(t, [][2]string{
+			{"/foo/bazz", "1"},
+			{"/foo/bar", "2"},
+			{"/foo/{param}", "3"},
+		})
+		matchValue(t, root, "/foo/", "3")
+		insertOK(t, root, "/foo/", "4")
+		matchValue(t, root, "/foo/", "4")
+	})
+}
