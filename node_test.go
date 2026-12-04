@@ -411,3 +411,44 @@ func TestRemovePath(t *testing.T) {
 		}
 	})
 }
+
+func TestAddChild(t *testing.T) {
+	n1 := buildTree(t, [][2]string{{"/", "15"}})
+
+	add := func(p, value string) {
+		t.Helper()
+		child, err := createNode(path.New(p), value, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n1.addChild(child)
+	}
+
+	add("bar", "48")
+	if len(n1.children) != 1 || n1.dynamicChild {
+		t.Fatalf("unexpected children after static child: %s", treeString(n1))
+	}
+
+	add("{*wild}", "55")
+	if len(n1.children) != 2 || !n1.dynamicChild {
+		t.Fatalf("unexpected children after dynamic child: %s", treeString(n1))
+	}
+
+	add("bazz", "66")
+	if len(n1.children) != 3 || !n1.dynamicChild {
+		t.Fatalf("unexpected children after third child: %s", treeString(n1))
+	}
+
+	if !n1.hasValue || n1.value != "15" {
+		t.Fatalf("root value changed: %s", treeString(n1))
+	}
+	if !n1.children[0].isDynamic() || !n1.children[0].hasValue || n1.children[0].value != "55" {
+		t.Fatalf("dynamic child wrong: %s", treeString(&n1.children[0]))
+	}
+	if !n1.children[1].hasValue || n1.children[1].value != "48" {
+		t.Fatalf("first static child wrong: %s", treeString(&n1.children[1]))
+	}
+	if !n1.children[2].hasValue || n1.children[2].value != "66" {
+		t.Fatalf("second static child wrong: %s", treeString(&n1.children[2]))
+	}
+}
