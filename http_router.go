@@ -59,7 +59,7 @@ func (r *HttpRouter[T]) Match(path string, method string) (T, []Param, bool) {
 		return empty, nil, false
 	}
 
-	return r.trees[index].match(duxpath.New(path), true, r.maxParams)
+	return r.trees[index].match(duxpath.New(path), true)
 }
 
 func (r *HttpRouter[T]) MatchNoParam(path string, method string) (T, bool) {
@@ -68,7 +68,7 @@ func (r *HttpRouter[T]) MatchNoParam(path string, method string) (T, bool) {
 		var empty T
 		return empty, false
 	}
-	v, _, found := r.trees[index].match(duxpath.New(path), false, 0)
+	v, _, found := r.trees[index].match(duxpath.New(path), false)
 	return v, found
 }
 

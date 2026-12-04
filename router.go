@@ -64,18 +64,16 @@ func (r *Router[T]) putParams(ps *[]Param) {
 }
 
 func (r *Router[T]) MatchInto(path string, params *[]Param) (T, bool) {
-	*params = (*params)[:0]
-	return r.root.match(duxpath.New(path), params, true)
+	v, ps, found := r.root.match(duxpath.New(path), true)
+	*params = ps
+	return v, found
 }
 
 func (r *Router[T]) Match(path string) (T, []Param, bool) {
-	ps := r.getParams()
-	v, found := r.MatchInto(path, ps)
-	params := append([]Param(nil), *ps...)
-	r.putParams(ps)
-	return v, params, found
+	return r.root.match(duxpath.New(path), true)
 }
 
 func (r *Router[T]) MatchNoParam(path string) (T, bool) {
-	return r.root.match(duxpath.New(path), nil, false)
+	v, _, found := r.root.match(duxpath.New(path), false)
+	return v, found
 }

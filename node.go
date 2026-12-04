@@ -35,12 +35,39 @@ type node[T any] struct {
 	nodeType     nodeType
 	dynamicChild bool
 	priority     int
+	maxParams    int
 	children     []node[T]
 	indices      []byte
 }
 
 func (n node[T]) isDynamic() bool {
 	return n.nodeType == nodeTypeParam || n.nodeType == nodeTypeWildcard
+}
+
+func countParams(p path.Path) int {
+	remaining := p.IntoView()
+	count := 0
+	for {
+		v, err := remaining.FindParam()
+		if err != nil || !v.Ok() {
+			return count
+		}
+		count++
+		remaining = remaining.After(v.Offset() + len(v.Buffer()))
+	}
+}
+
+func (n *node[T]) updateMaxParams(p path.Path, count int) {
+	w := n.compareWalker(p)
+	for {
+		e, exists := w.next()
+		if !exists {
+			break
+		}
+		if e.node.maxParams < count {
+			e.node.maxParams = count
+		}
+	}
 }
 
 func (n *node[T]) insert(path path.Path, value T, hasValue bool) (*node[T], error) {
@@ -50,12 +77,14 @@ func (n *node[T]) insert(path path.Path, value T, hasValue bool) (*node[T], erro
 	} else {
 		prio = 0
 	}
+	paramCount := countParams(path)
 
 	if len(n.children) == 0 && !n.hasValue {
 		err := n.populateFromPath(path, value, hasValue)
 		if err != nil {
 			return nil, err
 		}
+		n.updateMaxParams(path, paramCount)
 		return n, nil
 	}
 
@@ -149,6 +178,7 @@ func (n *node[T]) insert(path path.Path, value T, hasValue bool) (*node[T], erro
 	}
 
 	n.updatePathPriority(path.Until(cmpWalker.index), prio)
+	n.updateMaxParams(path, paramCount)
 
 	return inserted, nil
 }
@@ -157,6 +187,7 @@ func (n *node[T]) insertFrom(path path.Path, value T, hasValue bool) (*node[T], 
 	if n.nodeType == nodeTypeWildcard {
 		return nil, ErrNonExhaustingWildcard
 	}
+	paramCount := countParams(path)
 	if len(path.Buffer()) == 0 {
 		if n.hasValue {
 			return nil, ErrPathAlreadyExists
@@ -185,6 +216,7 @@ func (n *node[T]) insertFrom(path path.Path, value T, hasValue bool) (*node[T], 
 		}
 
 		inserted := n.addChild(child)
+		n.updateMaxParams(path, paramCount)
 		return inserted, nil
 	}
 }
@@ -360,7 +392,7 @@ type Param struct {
 func (p *Param) Key() string   { return p.key }
 func (p *Param) Value() string { return p.value }
 
-func (n *node[T]) match(p path.Path, needParams bool, maxParams int) (T, []Param, bool) {
+func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 	cur := n
 	remaining := p.IntoView()
 	var inlineSib [5]dynStackEntry[T]
@@ -438,7 +470,7 @@ func (n *node[T]) match(p path.Path, needParams bool, maxParams int) (T, []Param
 						value: value,
 					}
 					if params == nil {
-						params = make([]Param, maxParams)
+						params = make([]Param, cur.maxParams)
 						params = params[:0]
 					}
 					params = append(params, entry)
@@ -497,7 +529,7 @@ func (n *node[T]) match(p path.Path, needParams bool, maxParams int) (T, []Param
 						value: value,
 					}
 					if params == nil {
-						params = make([]Param, maxParams)
+						params = make([]Param, cur.maxParams)
 						params = params[:0]
 					}
 					params = append(params, entry)
