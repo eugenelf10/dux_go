@@ -12,20 +12,27 @@ type Router[T any] struct {
 func (r *Router[T]) Insert(path string, value T) error {
 	p := duxpath.New(path)
 	_, err := r.root.insert(p, value, true)
+	if err != nil {
+		return err
+	}
 
-	var i int
+	count := 0
+	remaining := p.IntoView()
 	for {
-		v, err := p.FindParam()
+		v, err := remaining.FindParam()
 		if err != nil {
-			panic("programmer bug")
+			return err
 		}
 		if !v.Ok() {
 			break
 		}
-		i += 1
+		count++
+		remaining = remaining.After(v.Offset() + len(v.Buffer()))
 	}
-	r.maxParams = i
-	return err
+	if count > r.maxParams {
+		r.maxParams = count
+	}
+	return nil
 }
 
 func (r *Router[T]) Remove(path string) bool {
@@ -33,12 +40,12 @@ func (r *Router[T]) Remove(path string) bool {
 }
 
 func (r *Router[T]) Match(path string) (T, []Param, bool) {
-	params := make([]Param, r.maxParams)
-	value, found := r.root.match(duxpath.New(path), params, true)
+	params := make([]Param, 0, r.maxParams)
+	value, params, found := r.root.match(duxpath.New(path), params, true)
 	return value, params, found
 }
 
 func (r *Router[T]) MatchNoParam(path string) (T, bool) {
-	v, found := r.root.match(duxpath.New(path), nil, false)
+	v, _, found := r.root.match(duxpath.New(path), nil, false)
 	return v, found
 }

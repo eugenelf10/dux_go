@@ -360,7 +360,7 @@ type Param struct {
 func (p *Param) Key() string   { return p.key }
 func (p *Param) Value() string { return p.value }
 
-func (n *node[T]) match(p path.Path, params []Param, needParams bool) (T, bool) {
+func (n *node[T]) match(p path.Path, params []Param, needParams bool) (T, []Param, bool) {
 	cur := n
 	remaining := p.IntoView()
 	var inlineSib [5]dynStackEntry[T]
@@ -396,7 +396,7 @@ func (n *node[T]) match(p path.Path, params []Param, needParams bool) (T, bool) 
 					} else {
 						remaining = remaining.After(prefixLen)
 						if cur.hasValue {
-							return cur.value, true
+							return cur.value, params, true
 						}
 						if cur.dynamicChild {
 							cur = &cur.children[0]
@@ -419,7 +419,7 @@ func (n *node[T]) match(p path.Path, params []Param, needParams bool) (T, bool) 
 				}
 
 				var empty T
-				return empty, false
+				return empty, params, false
 			}
 		case nodeTypeParam:
 			{
@@ -441,7 +441,7 @@ func (n *node[T]) match(p path.Path, params []Param, needParams bool) (T, bool) 
 				}
 				if end == len(remaining.Buffer()) {
 					if cur.hasValue {
-						return cur.value, true
+						return cur.value, params, true
 					}
 					goto finishAttemptParam
 				}
@@ -467,7 +467,7 @@ func (n *node[T]) match(p path.Path, params []Param, needParams bool) (T, bool) 
 				}
 
 				var empty T
-				return empty, false
+				return empty, params, false
 			}
 		case nodeTypeWildcard:
 			if !cur.hasValue {
@@ -482,7 +482,7 @@ func (n *node[T]) match(p path.Path, params []Param, needParams bool) (T, bool) 
 					continue
 				}
 				var empty T
-				return empty, false
+				return empty, params, false
 			} else {
 				if needParams {
 					key := cur.prefix.Buffer()[2 : len(cur.prefix.Buffer())-1]
@@ -494,7 +494,7 @@ func (n *node[T]) match(p path.Path, params []Param, needParams bool) (T, bool) 
 					params = append(params, entry)
 				}
 
-				return cur.value, true
+				return cur.value, params, true
 			}
 		}
 	}
