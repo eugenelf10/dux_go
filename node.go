@@ -360,11 +360,12 @@ type Param struct {
 func (p *Param) Key() string   { return p.key }
 func (p *Param) Value() string { return p.value }
 
-func (n *node[T]) match(p path.Path, params *[]Param, needParams bool) (T, bool) {
+func (n *node[T]) match(p path.Path, needParams bool, maxParams int) (T, []Param, bool) {
 	cur := n
 	remaining := p.IntoView()
 	var inlineSib [5]dynStackEntry[T]
 	dynSibStack := inlineSib[:0]
+	var params []Param
 
 	for {
 		switch cur.nodeType {
@@ -381,7 +382,7 @@ func (n *node[T]) match(p path.Path, params *[]Param, needParams bool) (T, bool)
 						if cur.dynamicChild && !child.isDynamic() {
 							var paramsLen int
 							if needParams {
-								paramsLen = len(*params)
+								paramsLen = len(params)
 							} else {
 								paramsLen = 0
 							}
@@ -396,7 +397,7 @@ func (n *node[T]) match(p path.Path, params *[]Param, needParams bool) (T, bool)
 					} else {
 						remaining = remaining.After(prefixLen)
 						if cur.hasValue {
-							return cur.value, true
+							return cur.value, params, true
 						}
 						if cur.dynamicChild {
 							cur = &cur.children[0]
@@ -413,13 +414,13 @@ func (n *node[T]) match(p path.Path, params *[]Param, needParams bool) (T, bool)
 					cur = dyn.node
 					remaining = dyn.remaining
 					if needParams {
-						*params = (*params)[:dyn.paramsLen]
+						params = params[:dyn.paramsLen]
 					}
 					continue
 				}
 
 				var empty T
-				return empty, false
+				return empty, params, false
 			}
 		case nodeTypeParam:
 			{
@@ -436,12 +437,16 @@ func (n *node[T]) match(p path.Path, params *[]Param, needParams bool) (T, bool)
 						key:   key,
 						value: value,
 					}
-					*params = append(*params, entry)
+					if params == nil {
+						params = make([]Param, maxParams)
+						params = params[:0]
+					}
+					params = append(params, entry)
 
 				}
 				if end == len(remaining.Buffer()) {
 					if cur.hasValue {
-						return cur.value, true
+						return cur.value, params, true
 					}
 					goto finishAttemptParam
 				}
@@ -461,13 +466,13 @@ func (n *node[T]) match(p path.Path, params *[]Param, needParams bool) (T, bool)
 					cur = dyn.node
 					remaining = dyn.remaining
 					if needParams {
-						*params = (*params)[:dyn.paramsLen]
+						params = params[:dyn.paramsLen]
 					}
 					continue
 				}
 
 				var empty T
-				return empty, false
+				return empty, params, false
 			}
 		case nodeTypeWildcard:
 			if !cur.hasValue {
@@ -477,12 +482,12 @@ func (n *node[T]) match(p path.Path, params *[]Param, needParams bool) (T, bool)
 					cur = dyn.node
 					remaining = dyn.remaining
 					if needParams {
-						*params = (*params)[:dyn.paramsLen]
+						params = params[:dyn.paramsLen]
 					}
 					continue
 				}
 				var empty T
-				return empty, false
+				return empty, params, false
 			} else {
 				if needParams {
 					key := cur.prefix.Buffer()[2 : len(cur.prefix.Buffer())-1]
@@ -491,10 +496,14 @@ func (n *node[T]) match(p path.Path, params *[]Param, needParams bool) (T, bool)
 						key:   key,
 						value: value,
 					}
-					*params = append(*params, entry)
+					if params == nil {
+						params = make([]Param, maxParams)
+						params = params[:0]
+					}
+					params = append(params, entry)
 				}
 
-				return cur.value, true
+				return cur.value, params, true
 			}
 		}
 	}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"sync"
 
 	duxpath "github.com/eugenelf10/dux_go/path"
 )
@@ -12,7 +11,6 @@ import (
 type HttpRouter[T http.HandlerFunc] struct {
 	trees     [9]node[T]
 	maxParams int
-	pool      sync.Pool
 }
 
 func (r *HttpRouter[T]) Insert(path string, method string, value T) error {
@@ -43,12 +41,6 @@ func (r *HttpRouter[T]) Insert(path string, method string, value T) error {
 	if count > r.maxParams {
 		r.maxParams = count
 	}
-	if r.pool.New == nil && r.maxParams > 0 {
-		r.pool.New = func() any {
-			ps := make([]Param, 0, r.maxParams)
-			return &ps
-		}
-	}
 	return nil
 }
 
@@ -60,32 +52,6 @@ func (r *HttpRouter[T]) Remove(path string, method string) bool {
 	return r.trees[index].removePathAndCompress(duxpath.New(path))
 }
 
-func (r *HttpRouter[T]) getParams() *[]Param {
-	ps, _ := r.pool.Get().(*[]Param)
-	if ps == nil {
-		ps = new([]Param)
-	}
-	*ps = (*ps)[:0]
-	return ps
-}
-
-func (r *HttpRouter[T]) putParams(ps *[]Param) {
-	if ps != nil {
-		r.pool.Put(ps)
-	}
-}
-
-func (r *HttpRouter[T]) MatchInto(path string, method string, params *[]Param) (T, bool) {
-	index := methodIndex(method)
-	if index == -1 {
-		var empty T
-		return empty, false
-	}
-
-	*params = (*params)[:0]
-	return r.trees[index].match(duxpath.New(path), params, true)
-}
-
 func (r *HttpRouter[T]) Match(path string, method string) (T, []Param, bool) {
 	index := methodIndex(method)
 	if index == -1 {
@@ -93,11 +59,7 @@ func (r *HttpRouter[T]) Match(path string, method string) (T, []Param, bool) {
 		return empty, nil, false
 	}
 
-	ps := r.getParams()
-	v, found := r.MatchInto(path, method, ps)
-	params := append([]Param(nil), *ps...)
-	r.putParams(ps)
-	return v, params, found
+	return r.trees[index].match(duxpath.New(path), true, r.maxParams)
 }
 
 func (r *HttpRouter[T]) MatchNoParam(path string, method string) (T, bool) {
@@ -106,7 +68,8 @@ func (r *HttpRouter[T]) MatchNoParam(path string, method string) (T, bool) {
 		var empty T
 		return empty, false
 	}
-	return r.trees[index].match(duxpath.New(path), nil, false)
+	v, _, found := r.trees[index].match(duxpath.New(path), false, 0)
+	return v, found
 }
 
 type paramKey struct{}
