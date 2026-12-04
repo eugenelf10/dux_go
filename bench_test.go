@@ -1,6 +1,12 @@
 package duxgo
 
-import "testing"
+import (
+	"fmt"
+	"reflect"
+	"sort"
+	"testing"
+	"time"
+)
 
 var benchPatternRoutes = [...]string{
 	"/authorizations",
@@ -294,11 +300,57 @@ func BenchmarkMatch(b *testing.B) {
 		sweep()
 	}
 
-	b.ReportAllocs()
-	b.ReportMetric(float64(len(benchPatternRoutes)), "routes")
-	b.ReportMetric(float64(len(benchMatchPaths)), "paths/sweep")
+	type sample struct {
+		ns    int64
+		index int
+	}
+	times := make([]int64, b.N)
+	worst := make([]sample, b.N)
+
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
+		start := time.Now()
 		sweep()
+		ns := time.Since(start).Nanoseconds()
+		times[i] = ns
+		worst[i] = sample{ns: ns, index: i}
+	}
+	b.StopTimer()
+
+	sortedTimes := append([]int64(nil), times...)
+	sort.Slice(sortedTimes, func(i, j int) bool { return sortedTimes[i] < sortedTimes[j] })
+	sort.Slice(worst, func(i, j int) bool { return worst[i].ns > worst[j].ns })
+
+	var sum int64
+	for _, ns := range times {
+		sum += ns
+	}
+
+	nodeSize := reflect.TypeOf(node[string]{}).Size()
+	var mem uint64
+	it := r.root.iterator()
+	for {
+		_, ok := it.next()
+		if !ok {
+			break
+		}
+		mem += uint64(nodeSize)
+	}
+
+	if b.N == 100000 {
+		n := len(sortedTimes)
+		fmt.Printf("Compare Routers/dux (%d routes, %d paths/sweep, %d samples)\n",
+			len(benchPatternRoutes), len(benchMatchPaths), n)
+		fmt.Printf("  mean:   %d ns\n", sum/int64(n))
+		fmt.Printf("  median: %d ns\n", sortedTimes[n/2])
+		fmt.Printf("  min:    %d ns\n", sortedTimes[0])
+		fmt.Printf("  max:    %d ns\n", sortedTimes[n-1])
+		fmt.Printf("  p90:    %d ns\n", sortedTimes[n*90/100])
+		fmt.Printf("  p99:    %d ns\n", sortedTimes[n*99/100])
+		fmt.Printf("  mem:    %d\n", mem)
+		fmt.Printf("  worst:\n")
+		for i := 0; i < 10 && i < len(worst); i++ {
+			fmt.Printf("    %d: %d ns, index: %d\n", i+1, worst[i].ns, worst[i].index)
+		}
 	}
 }
