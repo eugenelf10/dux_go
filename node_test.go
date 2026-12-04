@@ -181,3 +181,65 @@ func TestInsert(t *testing.T) {
 		}
 	})
 }
+
+func TestInsertErrors(t *testing.T) {
+	root := buildTree(t, [][2]string{
+		{"/foo/{param}/bar", "1"},
+		{"/foo/{param}/bazz", "2"},
+		{"/other/", "3"},
+		{"/bar/{*wild}", "3"},
+	})
+
+	cases := []struct {
+		path string
+		want error
+	}{
+		{"/foo/{param}/bar", ErrPathAlreadyExists},
+		{"/foo/{param}/bazz", ErrPathAlreadyExists},
+		{"/foo/{other}/bazz", ErrConflictingDynamic},
+		{"/foo/{other}/", ErrConflictingDynamic},
+		{"/other/{other", path.ErrUnclosedParam},
+		{"/other/other}", path.ErrUnexpectedClosingBrace},
+		{"/other/{*wild", path.ErrUnclosedParam},
+		{"/other/*wild}", path.ErrUnexpectedClosingBrace},
+		{"/other/{}/bar", path.ErrEmptyParam},
+		{"/other/{*}/bazz", path.ErrEmptyWildcardParam},
+		{"/other/pref{param}/bazz", ErrFoundPrefix},
+		{"/other/{param}suf/bazz", ErrFoundSuffix},
+		{"/other/{/param}/bazz", path.ErrIllegalCharacter},
+		{"/other/{par*am}/bazz", path.ErrIllegalCharacter},
+		{"/other/{param}{otherparam}/bazz", ErrInvalidNodeSequence},
+		{"/other/{*wild}/bazz", ErrNonExhaustingWildcard},
+		{"/bar/{*wild}/bazz", ErrNonExhaustingWildcard},
+	}
+
+	prior := [][2]string{
+		{"/foo/{param}/bar", "1"},
+		{"/foo/{param}/bazz", "2"},
+		{"/other/", "3"},
+		{"/bar/{*wild}", "3"},
+	}
+
+	for _, c := range cases {
+		if _, err := root.insert(path.New(c.path), "x", true); !errors.Is(err, c.want) {
+			t.Errorf("insert %q: got %v, want %v", c.path, err, c.want)
+		}
+		if !root.isValidTree() {
+			t.Errorf("tree invalid after failed insert %q", c.path)
+		}
+		for _, kv := range prior {
+			matchValue(t, root, kv[0], kv[1])
+		}
+	}
+
+	t.Run("empty root rollback", func(t *testing.T) {
+		r := &node[string]{}
+		_, err := r.insert(path.New("/other/{param}{otherparam}/bazz"), "x", true)
+		if !errors.Is(err, ErrInvalidNodeSequence) {
+			t.Fatalf("got %v, want ErrInvalidNodeSequence", err)
+		}
+		if !r.isValidTree() || r.hasValue || r.prefix.Buffer() != "" || len(r.children) != 0 {
+			t.Fatalf("root not rolled back: %s", treeString(r))
+		}
+	})
+}
