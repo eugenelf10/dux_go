@@ -5,11 +5,26 @@ import (
 )
 
 type Router[T any] struct {
-	root node[T]
+	root      node[T]
+	maxParams int
 }
 
 func (r *Router[T]) Insert(path string, value T) error {
-	_, err := r.root.insert(duxpath.New(path), value, true)
+	p := duxpath.New(path)
+	_, err := r.root.insert(p, value, true)
+
+	var i int
+	for {
+		v, err := p.FindParam()
+		if err != nil {
+			panic("programmer bug")
+		}
+		if !v.Ok() {
+			break
+		}
+		i += 1
+	}
+	r.maxParams = i
 	return err
 }
 
@@ -18,10 +33,12 @@ func (r *Router[T]) Remove(path string) bool {
 }
 
 func (r *Router[T]) Match(path string) (T, []Param, bool) {
-	return r.root.match(duxpath.New(path), true)
+	params := make([]Param, r.maxParams)
+	value, found := r.root.match(duxpath.New(path), params, true)
+	return value, params, found
 }
 
 func (r *Router[T]) MatchNoParam(path string) (T, bool) {
-	v, _, found := r.root.match(duxpath.New(path), true)
+	v, found := r.root.match(duxpath.New(path), nil, false)
 	return v, found
 }

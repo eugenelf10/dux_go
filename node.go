@@ -360,11 +360,11 @@ type Param struct {
 func (p *Param) Key() string   { return p.key }
 func (p *Param) Value() string { return p.value }
 
-func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
+func (n *node[T]) match(p path.Path, params []Param, needParams bool) (T, bool) {
 	cur := n
 	remaining := p.IntoView()
-	var dynSibStack []dynStackEntry[T]
-	var params []Param = nil
+	var inlineSib [5]dynStackEntry[T]
+	dynSibStack := inlineSib[:0]
 
 	for {
 		switch cur.nodeType {
@@ -396,7 +396,7 @@ func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 					} else {
 						remaining = remaining.After(prefixLen)
 						if cur.hasValue {
-							return cur.value, params, true
+							return cur.value, true
 						}
 						if cur.dynamicChild {
 							cur = &cur.children[0]
@@ -419,7 +419,7 @@ func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 				}
 
 				var empty T
-				return empty, params, false
+				return empty, false
 			}
 		case nodeTypeParam:
 			{
@@ -441,7 +441,7 @@ func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 				}
 				if end == len(remaining.Buffer()) {
 					if cur.hasValue {
-						return cur.value, params, true
+						return cur.value, true
 					}
 					goto finishAttemptParam
 				}
@@ -467,7 +467,7 @@ func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 				}
 
 				var empty T
-				return empty, params, false
+				return empty, false
 			}
 		case nodeTypeWildcard:
 			if !cur.hasValue {
@@ -482,7 +482,7 @@ func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 					continue
 				}
 				var empty T
-				return empty, params, false
+				return empty, false
 			} else {
 				if needParams {
 					key := cur.prefix.Buffer()[2 : len(cur.prefix.Buffer())-1]
@@ -494,7 +494,7 @@ func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 					params = append(params, entry)
 				}
 
-				return cur.value, params, true
+				return cur.value, true
 			}
 		}
 	}
