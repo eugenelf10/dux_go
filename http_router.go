@@ -8,7 +8,7 @@ import (
 	duxpath "github.com/eugenelf10/dux_go/path"
 )
 
-type HttpRouter[T http.HandlerFunc] struct {
+type HttpRouter[T any] struct {
 	trees     [9]node[T]
 	maxParams int
 }
@@ -75,15 +75,21 @@ func (r *HttpRouter[T]) MatchNoParam(path string, method string) (T, bool) {
 type paramKey struct{}
 
 func (r *HttpRouter[T]) ServeHTTP(res http.ResponseWriter, req *http.Request) {
-	h, params, found := r.Match(req.URL.Path, req.Method)
+	v, params, found := r.Match(req.URL.Path, req.Method)
+	h, ok := any(v).(http.Handler)
+	if !ok {
+		panic("dux: route value is not http.Handler")
+	}
+
 	if !found {
 		http.NotFound(res, req)
 		return
 	}
+
 	if len(params) > 0 {
 		req = req.WithContext(context.WithValue(req.Context(), paramKey{}, params))
 	}
-	h(res, req)
+	h.ServeHTTP(res, req)
 }
 
 func methodIndex(m string) int {
