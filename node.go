@@ -406,7 +406,8 @@ func (p *Param) Value() string { return p.value }
 func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 	cur := n
 	remaining := p.IntoView()
-	var dynSibStack []dynStackEntry[T]
+	var inlineSib [5]dynStackEntry[T]
+	dynSibStack := inlineSib[:0]
 	var params []Param = nil
 
 	for {
