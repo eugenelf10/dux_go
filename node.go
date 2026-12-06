@@ -35,7 +35,7 @@ type node[T any] struct {
 	nodeType     nodeType
 	dynamicChild bool
 	maxParams    uint8
-	priority     int
+	priority     int32
 	children     []node[T]
 	indices      []byte
 }
@@ -75,7 +75,7 @@ func (n *node[T]) updateMaxParams(p path.Path, count int) {
 }
 
 func (n *node[T]) insert(path path.Path, value T, hasValue bool) (*node[T], error) {
-	var prio int
+	var prio int32
 	if hasValue {
 		prio = 1
 	} else {
@@ -244,7 +244,7 @@ func createNode[T any](prefix path.Path, value T, hasValue bool) (node[T], error
 func (n *node[T]) populateFromPath(path path.Path, value T, hasValue bool) (err error) {
 	remaining := path.IntoView()
 
-	var prio int
+	var prio int32
 	if hasValue {
 		prio = 1
 	} else {
@@ -570,7 +570,7 @@ func (n *node[T]) removePath(path path.Path) (*node[T], bool) {
 		return nil, false
 	}
 
-	var prio int
+	var prio int32
 	if last.node.hasValue {
 		prio = -1
 	} else {
@@ -636,7 +636,7 @@ func (n *node[T]) removeFrom(prefix path.Path) (*node[T], bool) {
 		return nil, false
 	}
 
-	var prio int
+	var prio int32
 	if last.node.hasValue {
 		prio = -1
 	} else {
@@ -937,7 +937,7 @@ func (n *node[T]) findChildIndex(c byte) int {
 	return -1
 }
 
-func (n *node[T]) updatePathPriority(path path.Path, delta int) {
+func (n *node[T]) updatePathPriority(path path.Path, delta int32) {
 	n.priority += delta
 	w := n.compareWalker(path)
 	for {
@@ -955,7 +955,7 @@ func (n *node[T]) updatePathPriority(path path.Path, delta int) {
 	}
 }
 
-func (parent *node[T]) updateChildPriority(childIndex int, delta int) *node[T] {
+func (parent *node[T]) updateChildPriority(childIndex int, delta int32) *node[T] {
 	child := &parent.children[childIndex]
 	child.priority += delta
 	if parent.dynamicChild && childIndex == 0 {
@@ -1038,7 +1038,7 @@ func (n *node[T]) canCompress() bool {
 }
 
 func (n *node[T]) checkPriority() bool {
-	sum := 0
+	var sum int32 = 0
 	if n.hasValue {
 		sum++
 	}

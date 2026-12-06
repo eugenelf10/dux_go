@@ -483,7 +483,7 @@ func TestUpdateChildPriority(t *testing.T) {
 		{"/{*wild}", "4"},
 	})
 
-	bump := func(p string, delta int) {
+	bump := func(p string, delta int32) {
 		t.Helper()
 		n := root.findNode(path.New(p))
 		if n == nil {
