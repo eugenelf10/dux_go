@@ -402,7 +402,8 @@ type Param struct {
 }
 
 // Key returns the parameter name.
-func (p *Param) Key() string   { return p.key }
+func (p *Param) Key() string { return p.key }
+
 // Value returns the matched value.
 func (p *Param) Value() string { return p.value }
 
