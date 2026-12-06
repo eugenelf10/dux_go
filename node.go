@@ -831,11 +831,13 @@ func (from *node[T]) moveSubtree(into *node[T]) {
 	into.indices = from.indices
 	into.dynamicChild = from.dynamicChild
 	into.priority = from.priority
+	into.maxParams = from.maxParams
 
 	from.children = nil
 	from.indices = nil
 	from.dynamicChild = false
 	from.priority = 0
+	from.maxParams = 0
 }
 
 func (n *node[T]) addChild(child node[T]) *node[T] {
