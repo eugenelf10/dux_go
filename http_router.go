@@ -10,7 +10,6 @@ import (
 
 type HttpRouter[T any] struct {
 	trees     [9]node[T]
-	maxParams int
 }
 
 func (r *HttpRouter[T]) Insert(path string, method string, value T) error {
@@ -25,22 +24,6 @@ func (r *HttpRouter[T]) Insert(path string, method string, value T) error {
 		return err
 	}
 
-	count := 0
-	remaining := p.IntoView()
-	for {
-		v, err := remaining.FindParam()
-		if err != nil {
-			return err
-		}
-		if !v.Ok() {
-			break
-		}
-		count++
-		remaining = remaining.After(v.Offset() + len(v.Buffer()))
-	}
-	if count > r.maxParams {
-		r.maxParams = count
-	}
 	return nil
 }
 
