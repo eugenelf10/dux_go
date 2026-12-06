@@ -15,8 +15,7 @@ func BenchmarkDuxMatch(b *testing.B) {
 	}
 
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		for _, p := range benchMatchPaths {
 			v, _, ok := r.Match(p)
 			if !ok || !v {

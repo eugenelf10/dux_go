@@ -23,8 +23,7 @@ func BenchmarkCompare(b *testing.B) {
 		}
 
 		b.ReportAllocs()
-		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for b.Loop() {
 			for _, p := range benchMatchPaths {
 				handler, _, ok := r.Match(p)
 				if !ok || handler == nil {
@@ -41,8 +40,7 @@ func BenchmarkCompare(b *testing.B) {
 		}
 
 		b.ReportAllocs()
-		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for b.Loop() {
 			for _, p := range benchMatchPaths {
 				handler, _, tsr := r.Lookup("GET", p)
 				if handler == nil || tsr {
