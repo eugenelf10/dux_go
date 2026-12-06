@@ -37,7 +37,7 @@ type node[T any] struct {
 	maxParams    uint8
 	priority     int32
 	children     []node[T]
-	indices      []byte
+	indices      string
 }
 
 func (n node[T]) isDynamic() bool {
@@ -844,7 +844,7 @@ func (from *node[T]) moveSubtree(into *node[T]) {
 	into.maxParams = from.maxParams
 
 	from.children = nil
-	from.indices = nil
+	from.indices = ""
 	from.dynamicChild = false
 	from.priority = 0
 	from.maxParams = 0
@@ -861,7 +861,7 @@ func (n *node[T]) addChild(child node[T]) *node[T] {
 
 	first := child.prefix.At(0)
 	n.children = append(n.children, child)
-	n.indices = append(n.indices, first)
+	n.indices += string([]byte{first})
 	return &n.children[len(n.children)-1]
 }
 
@@ -871,7 +871,8 @@ func (n *node[T]) findChild(c byte) *node[T] {
 		children = children[1:]
 	}
 
-	for i, firstChar := range n.indices {
+	for i := 0; i < len(n.indices); i++ {
+		firstChar := n.indices[i]
 		if firstChar == c {
 			return &children[i]
 		}
@@ -892,7 +893,8 @@ func (n *node[T]) resolveChild(c byte) *node[T] {
 		children = children[1:]
 	}
 
-	for i, firstChar := range n.indices {
+	for i := 0; i < len(n.indices); i++ {
+		firstChar := n.indices[i]
 		if firstChar == c {
 			return &children[i]
 		}
@@ -912,9 +914,9 @@ func (n *node[T]) removeChild(index int) node[T] {
 			n.children = append(n.children[:0], n.children[1:]...)
 			return removed
 		}
-		n.indices = append(n.indices[:index-1], n.indices[index:]...)
+		n.indices = n.indices[:index-1] + n.indices[index:]
 	} else {
-		n.indices = append(n.indices[:index], n.indices[index+1:]...)
+		n.indices = n.indices[:index] + n.indices[index+1:]
 	}
 
 	removed := n.children[index]
@@ -923,7 +925,8 @@ func (n *node[T]) removeChild(index int) node[T] {
 }
 
 func (n *node[T]) findChildIndex(c byte) int {
-	for i, firstChar := range n.indices {
+	for i := 0; i < len(n.indices); i++ {
+		firstChar := n.indices[i]
 		if firstChar == c {
 			if n.dynamicChild {
 				return i + 1
@@ -978,9 +981,9 @@ func (parent *node[T]) updateChildPriority(childIndex int, delta int32) *node[T]
 		children[i-1] = children[i]
 		children[i] = tmp
 
-		tmpCh := parent.indices[i-1]
-		parent.indices[i-1] = parent.indices[i]
-		parent.indices[i] = tmpCh
+		idx := []byte(parent.indices)
+		idx[i-1], idx[i] = idx[i], idx[i-1]
+		parent.indices = string(idx)
 	}
 
 	for ; i < len(children)-1 && children[i+1].priority > children[i].priority; i += 1 {
@@ -988,9 +991,9 @@ func (parent *node[T]) updateChildPriority(childIndex int, delta int32) *node[T]
 		children[i+1] = children[i]
 		children[i] = tmp
 
-		tmpCh := parent.indices[i+1]
-		parent.indices[i+1] = parent.indices[i]
-		parent.indices[i] = tmpCh
+		idx := []byte(parent.indices)
+		idx[i+1], idx[i] = idx[i], idx[i+1]
+		parent.indices = string(idx)
 	}
 
 	return &children[i]
@@ -1019,7 +1022,7 @@ func (n *node[T]) eqlTreeExact(other *node[T]) bool {
 		return false
 	}
 
-	for i := range n.indices {
+	for i := 0; i < len(n.indices); i++ {
 		if n.indices[i] != other.indices[i] {
 			return false
 		}
@@ -1098,7 +1101,8 @@ func (n *node[T]) isValidTree() bool {
 		if len(indices) != len(static) {
 			return false
 		}
-		for i, firstChar := range indices {
+		for i := 0; i < len(indices); i++ {
+			firstChar := indices[i]
 			child := static[i]
 			if child.isDynamic() {
 				return false
