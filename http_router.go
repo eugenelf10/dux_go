@@ -60,7 +60,7 @@ func (r *HttpRouter[T]) Match(path string, method string) (T, []Param, bool) {
 	return r.trees[index].match(duxpath.New(path), true)
 }
 
-// MatchNoParam like Match but skips collecting parameters.
+// MatchNoParam is like Match but skips collecting parameters.
 func (r *HttpRouter[T]) MatchNoParam(path string, method string) (T, bool) {
 	index := methodIndex(method)
 	if index == -1 {
