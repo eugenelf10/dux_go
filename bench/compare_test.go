@@ -15,9 +15,9 @@ var benchHandle = func(http.ResponseWriter, *http.Request, httprouter.Params) {}
 
 func BenchmarkCompare(b *testing.B) {
 	b.Run("dux", func(b *testing.B) {
-		r := &duxgo.Router[httprouter.Handle]{}
+		r := &duxgo.HttpRouter[httprouter.Handle]{}
 		for _, route := range benchPatternRoutes {
-			if err := r.Insert(route, benchHandle); err != nil {
+			if err := r.Insert(route, "GET", benchHandle); err != nil {
 				b.Fatalf("insert %q: %v", route, err)
 			}
 		}
@@ -25,7 +25,7 @@ func BenchmarkCompare(b *testing.B) {
 		b.ReportAllocs()
 		for b.Loop() {
 			for _, p := range benchMatchPaths {
-				handler, _, ok := r.Match(p)
+				handler, _, ok := r.Match(p, "GET")
 				if !ok || handler == nil {
 					b.Fatalf("dux: no match for %q", p)
 				}
