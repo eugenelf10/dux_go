@@ -414,9 +414,11 @@ func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 		switch cur.nodeType {
 		case nodeTypeLiteral:
 			{
-				if strings.HasPrefix(remaining.Buffer(), cur.prefix.Buffer()) {
-					prefixLen := len(cur.prefix.Buffer())
-					if len(remaining.Buffer()) > prefixLen {
+				remBuf := remaining.Buffer()
+				prefixBuf := cur.prefix.Buffer()
+				prefixLen := len(prefixBuf)
+				if len(remBuf) >= prefixLen && remBuf[:prefixLen] == prefixBuf {
+					if len(remBuf) > prefixLen {
 						remaining = remaining.After(prefixLen)
 						child := cur.resolveChild(remaining.At(0))
 						if child == nil {
@@ -467,15 +469,16 @@ func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 			}
 		case nodeTypeParam:
 			{
-				end := strings.IndexByte(remaining.Buffer(), '/')
-				if end == -1 {
-					end = len(remaining.Buffer())
+				remBuf := remaining.Buffer()
+				end := 0
+				for end < len(remBuf) && remBuf[end] != '/' {
+					end += 1
 				}
 
 				var childIndex int
 				if needParams {
 					key := cur.prefix.Buffer()[1 : len(cur.prefix.Buffer())-1]
-					value := remaining.Buffer()[:end]
+					value := remBuf[:end]
 					entry := Param{
 						key:   key,
 						value: value,
@@ -486,7 +489,7 @@ func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 					params = append(params, entry)
 
 				}
-				if end == len(remaining.Buffer()) {
+				if end == len(remBuf) {
 					if cur.hasValue {
 						return cur.value, params, true
 					}
