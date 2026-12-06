@@ -395,12 +395,15 @@ type dynStackEntry[T any] struct {
 	node      *node[T]
 }
 
+// Param is a single route parameter: its name and the matched text.
 type Param struct {
 	key   string
 	value string
 }
 
+// Key returns the parameter name.
 func (p *Param) Key() string   { return p.key }
+// Value returns the matched value.
 func (p *Param) Value() string { return p.value }
 
 func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {

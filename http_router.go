@@ -8,10 +8,19 @@ import (
 	duxpath "github.com/eugenelf10/dux_go/path"
 )
 
+// HttpRouter maps HTTP methods and paths to values of type T.
+// It has a separate tree for each of the nine standard methods.
+//
+// Implements ServeHTTP but only works if T is http.Handler.
+// Otherwise calling ServeHTTP with other T will cause panic.
 type HttpRouter[T any] struct {
 	trees [9]node[T]
 }
 
+// Insert registers value for method and path. method must be one of the
+// standard HTTP methods; otherwise Insert returns an error.
+// Also returns an error if the path is malformed, already has a
+// value, or conflicts with an existing route.
 func (r *HttpRouter[T]) Insert(path string, method string, value T) error {
 	index := methodIndex(method)
 	if index == -1 {
@@ -27,6 +36,9 @@ func (r *HttpRouter[T]) Insert(path string, method string, value T) error {
 	return nil
 }
 
+// Remove removes value from given path and method. Returns whether the route existed.
+// If value was on a leaf node, deletes it as well.
+// An invalid method returns false.
 func (r *HttpRouter[T]) Remove(path string, method string) bool {
 	index := methodIndex(method)
 	if index == -1 {
@@ -35,6 +47,9 @@ func (r *HttpRouter[T]) Remove(path string, method string) bool {
 	return r.trees[index].removePathAndCompress(duxpath.New(path))
 }
 
+// Match returns the value for path and method, its parameters in path order, and whether
+// a route matched. Use Param.Key and Param.Value to read a parameter.
+// An invalid method returns false
 func (r *HttpRouter[T]) Match(path string, method string) (T, []Param, bool) {
 	index := methodIndex(method)
 	if index == -1 {
@@ -45,6 +60,7 @@ func (r *HttpRouter[T]) Match(path string, method string) (T, []Param, bool) {
 	return r.trees[index].match(duxpath.New(path), true)
 }
 
+// MatchNoParam like Match but skips collecting parameters.
 func (r *HttpRouter[T]) MatchNoParam(path string, method string) (T, bool) {
 	index := methodIndex(method)
 	if index == -1 {
@@ -57,11 +73,17 @@ func (r *HttpRouter[T]) MatchNoParam(path string, method string) (T, bool) {
 
 type paramKey struct{}
 
+// ParamsFromContext returns the parameters attached by ServeHTTP, or nil if
+// the request has none.
 func ParamsFromContext(ctx context.Context) []Param {
 	params, _ := ctx.Value(paramKey{}).([]Param)
 	return params
 }
 
+// ServeHTTP dispatches to the value stored for the request's method and path.
+// It works only when T is an http.Handler: a non-handler T panics, even if no
+// route matches. Parameters are attached to the request context and can be read
+// with ParamsFromContext.
 func (r *HttpRouter[T]) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 	v, params, found := r.Match(req.URL.Path, req.Method)
 	h, ok := any(v).(http.Handler)
