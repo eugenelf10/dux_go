@@ -57,6 +57,11 @@ func (r *HttpRouter[T]) MatchNoParam(path string, method string) (T, bool) {
 
 type paramKey struct{}
 
+func ParamsFromContext(ctx context.Context) []Param {
+	params, _ := ctx.Value(paramKey{}).([]Param)
+	return params
+}
+
 func (r *HttpRouter[T]) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 	v, params, found := r.Match(req.URL.Path, req.Method)
 	h, ok := any(v).(http.Handler)
