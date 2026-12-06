@@ -1,7 +1,6 @@
 package bench
 
 import (
-	"net/http"
 	"strings"
 	"testing"
 
@@ -13,9 +12,9 @@ var routeReplacer = strings.NewReplacer("{", ":", "}", "")
 
 func BenchmarkCompare(b *testing.B) {
 	b.Run("dux", func(b *testing.B) {
-		r := &duxgo.Router[bool]{}
+		r := &duxgo.Router[httprouter.Handle]{}
 		for _, route := range benchPatternRoutes {
-			if err := r.Insert(route, true); err != nil {
+			if err := r.Insert(route, benchHandle); err != nil {
 				b.Fatalf("insert %q: %v", route, err)
 			}
 		}
@@ -24,8 +23,8 @@ func BenchmarkCompare(b *testing.B) {
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
 			for _, p := range benchMatchPaths {
-				v, _, ok := r.Match(p)
-				if !ok || !v {
+				handler, _, ok := r.Match(p)
+				if !ok || handler == nil {
 					b.Fatalf("dux: no match for %q", p)
 				}
 			}
@@ -34,9 +33,8 @@ func BenchmarkCompare(b *testing.B) {
 
 	b.Run("httprouter", func(b *testing.B) {
 		r := httprouter.New()
-		handle := func(http.ResponseWriter, *http.Request, httprouter.Params) {}
 		for _, route := range benchPatternRoutes {
-			r.GET(routeReplacer.Replace(route), handle)
+			r.GET(routeReplacer.Replace(route), benchHandle)
 		}
 
 		b.ReportAllocs()

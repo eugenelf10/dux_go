@@ -1,5 +1,13 @@
 package bench
 
+import (
+	"net/http"
+
+	"github.com/julienschmidt/httprouter"
+)
+
+var benchHandle = func(http.ResponseWriter, *http.Request, httprouter.Params) {}
+
 var benchPatternRoutes = [...]string{
 	"/authorizations",
 	"/authorizations/{p1}",
