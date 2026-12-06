@@ -4,13 +4,12 @@ import (
 	"testing"
 
 	"github.com/eugenelf10/dux_go"
-	"github.com/julienschmidt/httprouter"
 )
 
 func BenchmarkDuxMatch(b *testing.B) {
-	r := &duxgo.Router[httprouter.Handle]{}
+	r := &duxgo.Router[bool]{}
 	for _, route := range benchPatternRoutes {
-		if err := r.Insert(route, benchHandle); err != nil {
+		if err := r.Insert(route, true); err != nil {
 			b.Fatalf("insert %q: %v", route, err)
 		}
 	}
@@ -19,8 +18,8 @@ func BenchmarkDuxMatch(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		for _, p := range benchMatchPaths {
-			handler, _, ok := r.Match(p)
-			if !ok || handler == nil {
+			v, _, ok := r.Match(p)
+			if !ok || !v {
 				b.Fatalf("no match for %q", p)
 			}
 		}

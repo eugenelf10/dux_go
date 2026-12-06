@@ -1,6 +1,7 @@
 package bench
 
 import (
+	"net/http"
 	"strings"
 	"testing"
 
@@ -9,6 +10,8 @@ import (
 )
 
 var routeReplacer = strings.NewReplacer("{", ":", "}", "")
+
+var benchHandle = func(http.ResponseWriter, *http.Request, httprouter.Params) {}
 
 func BenchmarkCompare(b *testing.B) {
 	b.Run("dux", func(b *testing.B) {
