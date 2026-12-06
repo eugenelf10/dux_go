@@ -9,7 +9,7 @@ import (
 )
 
 type HttpRouter[T any] struct {
-	trees     [9]node[T]
+	trees [9]node[T]
 }
 
 func (r *HttpRouter[T]) Insert(path string, method string, value T) error {
@@ -72,6 +72,7 @@ func (r *HttpRouter[T]) ServeHTTP(res http.ResponseWriter, req *http.Request) {
 	if len(params) > 0 {
 		req = req.WithContext(context.WithValue(req.Context(), paramKey{}, params))
 	}
+
 	h.ServeHTTP(res, req)
 }
 
