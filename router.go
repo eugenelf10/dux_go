@@ -30,7 +30,7 @@ func (r *Router[T]) Match(path string) (T, []Param, bool) {
 	return r.root.match(duxpath.New(path), true)
 }
 
-// MatchNoParam like Match but skips collecting parameters.
+// MatchNoParam is like Match but skips collecting parameters.
 func (r *Router[T]) MatchNoParam(path string) (T, bool) {
 	v, _, found := r.root.match(duxpath.New(path), false)
 	return v, found
