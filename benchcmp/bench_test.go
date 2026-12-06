@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -301,6 +302,11 @@ func newHTTPRouter(b *testing.B) *httprouter.Router {
 	return r
 }
 
+type sample struct {
+	ns    int64
+	index int
+}
+
 type measure struct {
 	mean   int64
 	median int64
@@ -309,25 +315,34 @@ type measure struct {
 	p90    int64
 	p99    int64
 	allocs float64
+	worst  []sample
 }
 
 func runSweep(b *testing.B, sweep func(), allocSweep func()) measure {
 	b.ResetTimer()
 	times := make([]int64, b.N)
+	worst := make([]sample, b.N)
 	for i := 0; i < b.N; i++ {
 		start := time.Now()
 		sweep()
-		times[i] = time.Since(start).Nanoseconds()
+		ns := time.Since(start).Nanoseconds()
+		times[i] = ns
+		worst[i] = sample{ns: ns, index: i}
 	}
 	b.StopTimer()
 
 	sorted := append([]int64(nil), times...)
 	slices.Sort(sorted)
+	sort.Slice(worst, func(i, j int) bool { return worst[i].ns > worst[j].ns })
 	var sum int64
 	for _, ns := range times {
 		sum += ns
 	}
 	n := len(times)
+	top := 10
+	if len(worst) < top {
+		top = len(worst)
+	}
 	return measure{
 		mean:   sum / int64(n),
 		median: sorted[n/2],
@@ -336,12 +351,22 @@ func runSweep(b *testing.B, sweep func(), allocSweep func()) measure {
 		p90:    sorted[n*90/100],
 		p99:    sorted[n*99/100],
 		allocs: testing.AllocsPerRun(100, allocSweep),
+		worst:  worst[:top],
 	}
 }
 
-func printMeasure(name string, m measure) {
-	fmt.Printf("  %-11s mean: %7d ns  median: %7d ns  min: %7d ns  max: %7d ns  p90: %7d ns  p99: %7d ns  allocs: %.1f\n",
-		name, m.mean, m.median, m.min, m.max, m.p90, m.p99, m.allocs)
+func printMeasure(m measure) {
+	fmt.Printf("  mean:   %7d ns\n", m.mean)
+	fmt.Printf("  median: %7d ns\n", m.median)
+	fmt.Printf("  min:    %7d ns\n", m.min)
+	fmt.Printf("  max:    %7d ns\n", m.max)
+	fmt.Printf("  p90:    %7d ns\n", m.p90)
+	fmt.Printf("  p99:    %7d ns\n", m.p99)
+	fmt.Printf("  allocs: %7.1f\n", m.allocs)
+	fmt.Printf("  worst:\n")
+	for i, w := range m.worst {
+		fmt.Printf("    %2d: %7d ns, index: %6d\n", i+1, w.ns, w.index)
+	}
 }
 
 func benchSweep(b *testing.B, name string, setup func(*testing.B) func(), alloc func()) {
@@ -354,7 +379,7 @@ func benchSweep(b *testing.B, name string, setup func(*testing.B) func(), alloc 
 	if b.N == 100000 {
 		fmt.Printf("Compare Routers/%s (%d routes, %d paths/sweep, %d samples)\n",
 			name, len(benchPatternRoutes), len(benchMatchPaths), b.N)
-		printMeasure(name, m)
+		printMeasure(m)
 	}
 }
 

@@ -342,16 +342,16 @@ func BenchmarkMatch(b *testing.B) {
 		n := len(sortedTimes)
 		fmt.Printf("Compare Routers/dux (%d routes, %d paths/sweep, %d samples)\n",
 			len(benchPatternRoutes), len(benchMatchPaths), n)
-		fmt.Printf("  mean:   %d ns\n", sum/int64(n))
-		fmt.Printf("  median: %d ns\n", sortedTimes[n/2])
-		fmt.Printf("  min:    %d ns\n", sortedTimes[0])
-		fmt.Printf("  max:    %d ns\n", sortedTimes[n-1])
-		fmt.Printf("  p90:    %d ns\n", sortedTimes[n*90/100])
-		fmt.Printf("  p99:    %d ns\n", sortedTimes[n*99/100])
-		fmt.Printf("  mem:    %d\n", mem)
+		fmt.Printf("  mean:   %7d ns\n", sum/int64(n))
+		fmt.Printf("  median: %7d ns\n", sortedTimes[n/2])
+		fmt.Printf("  min:    %7d ns\n", sortedTimes[0])
+		fmt.Printf("  max:    %7d ns\n", sortedTimes[n-1])
+		fmt.Printf("  p90:    %7d ns\n", sortedTimes[n*90/100])
+		fmt.Printf("  p99:    %7d ns\n", sortedTimes[n*99/100])
+		fmt.Printf("  mem:    %7d\n", mem)
 		fmt.Printf("  worst:\n")
 		for i := 0; i < 10 && i < len(worst); i++ {
-			fmt.Printf("    %d: %d ns, index: %d\n", i+1, worst[i].ns, worst[i].index)
+			fmt.Printf("    %2d: %7d ns, index: %6d\n", i+1, worst[i].ns, worst[i].index)
 		}
 	}
 }
