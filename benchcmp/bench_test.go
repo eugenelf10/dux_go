@@ -1,13 +1,9 @@
 package benchcmp
 
 import (
-	"fmt"
 	"net/http"
-	"slices"
-	"sort"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/eugenelf10/dux_go"
 	"github.com/julienschmidt/httprouter"
@@ -302,91 +298,12 @@ func newHTTPRouter(b *testing.B) *httprouter.Router {
 	return r
 }
 
-type sample struct {
-	ns    int64
-	index int
-}
-
-type measure struct {
-	mean   int64
-	median int64
-	min    int64
-	max    int64
-	p90    int64
-	p99    int64
-	allocs float64
-	worst  []sample
-}
-
-func runSweep(b *testing.B, sweep func(), allocSweep func()) measure {
-	b.ResetTimer()
-	times := make([]int64, b.N)
-	worst := make([]sample, b.N)
-	for i := 0; i < b.N; i++ {
-		start := time.Now()
-		sweep()
-		ns := time.Since(start).Nanoseconds()
-		times[i] = ns
-		worst[i] = sample{ns: ns, index: i}
-	}
-	b.StopTimer()
-
-	sorted := append([]int64(nil), times...)
-	slices.Sort(sorted)
-	sort.Slice(worst, func(i, j int) bool { return worst[i].ns > worst[j].ns })
-	var sum int64
-	for _, ns := range times {
-		sum += ns
-	}
-	n := len(times)
-	top := 10
-	if len(worst) < top {
-		top = len(worst)
-	}
-	return measure{
-		mean:   sum / int64(n),
-		median: sorted[n/2],
-		min:    sorted[0],
-		max:    sorted[n-1],
-		p90:    sorted[n*90/100],
-		p99:    sorted[n*99/100],
-		allocs: testing.AllocsPerRun(100, allocSweep),
-		worst:  worst[:top],
-	}
-}
-
-func printMeasure(m measure) {
-	fmt.Printf("  mean:   %7d ns\n", m.mean)
-	fmt.Printf("  median: %7d ns\n", m.median)
-	fmt.Printf("  min:    %7d ns\n", m.min)
-	fmt.Printf("  max:    %7d ns\n", m.max)
-	fmt.Printf("  p90:    %7d ns\n", m.p90)
-	fmt.Printf("  p99:    %7d ns\n", m.p99)
-	fmt.Printf("  allocs: %7.1f\n", m.allocs)
-	fmt.Printf("  worst:\n")
-	for i, w := range m.worst {
-		fmt.Printf("    %2d: %7d ns, index: %6d\n", i+1, w.ns, w.index)
-	}
-}
-
-func benchSweep(b *testing.B, name string, setup func(*testing.B) func(), alloc func()) {
-	sweep := setup(b)
-	for range 1000 {
-		sweep()
-	}
-
-	m := runSweep(b, sweep, alloc)
-	if b.N == 100000 {
-		fmt.Printf("Compare Routers/%s (%d routes, %d paths/sweep, %d samples)\n",
-			name, len(benchPatternRoutes), len(benchMatchPaths), b.N)
-		printMeasure(m)
-	}
-}
-
 func BenchmarkCompare(b *testing.B) {
 	b.Run("dux", func(b *testing.B) {
 		r := newDuxRouter(b)
-		sweep := func() {
+		b.ReportAllocs()
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
 			for _, p := range benchMatchPaths {
 				v, _, ok := r.Match(p)
 				if !ok || !v {
@@ -394,12 +311,13 @@ func BenchmarkCompare(b *testing.B) {
 				}
 			}
 		}
-		benchSweep(b, "dux", func(*testing.B) func() { return sweep }, sweep)
 	})
 
 	b.Run("httprouter", func(b *testing.B) {
 		r := newHTTPRouter(b)
-		sweep := func() {
+		b.ReportAllocs()
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
 			for _, p := range benchMatchPaths {
 				handle, _, tsr := r.Lookup("GET", p)
 				if handle == nil || tsr {
@@ -407,6 +325,5 @@ func BenchmarkCompare(b *testing.B) {
 				}
 			}
 		}
-		benchSweep(b, "httprouter", func(*testing.B) func() { return sweep }, sweep)
 	})
 }
