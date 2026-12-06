@@ -34,6 +34,7 @@ type node[T any] struct {
 	hasValue     bool
 	nodeType     nodeType
 	dynamicChild bool
+	maxParams    uint8
 	priority     int
 	children     []node[T]
 	indices      []byte
@@ -43,6 +44,36 @@ func (n node[T]) isDynamic() bool {
 	return n.nodeType == nodeTypeParam || n.nodeType == nodeTypeWildcard
 }
 
+func countParams(p path.Path) (int, error) {
+	remaining := p.IntoView()
+	count := 0
+	for {
+		v, err := remaining.FindParam()
+		if err != nil {
+			return -1, err
+		}
+
+		if !v.Ok() {
+			return count, nil
+		}
+		count += 1
+		remaining = remaining.After(v.Offset() + len(v.Buffer()))
+	}
+}
+
+func (n *node[T]) updateMaxParams(p path.Path, count int) {
+	w := n.compareWalker(p)
+	for {
+		e, exists := w.next()
+		if !exists {
+			break
+		}
+		if int(e.node.maxParams) < count {
+			e.node.maxParams = uint8(count)
+		}
+	}
+}
+
 func (n *node[T]) insert(path path.Path, value T, hasValue bool) (*node[T], error) {
 	var prio int
 	if hasValue {
@@ -50,12 +81,17 @@ func (n *node[T]) insert(path path.Path, value T, hasValue bool) (*node[T], erro
 	} else {
 		prio = 0
 	}
+	paramCount, err := countParams(path)
+	if err != nil {
+		return nil, err
+	}
 
 	if len(n.children) == 0 && !n.hasValue {
 		err := n.populateFromPath(path, value, hasValue)
 		if err != nil {
 			return nil, err
 		}
+		n.updateMaxParams(path, paramCount)
 		return n, nil
 	}
 
@@ -149,6 +185,7 @@ func (n *node[T]) insert(path path.Path, value T, hasValue bool) (*node[T], erro
 	}
 
 	n.updatePathPriority(path.Until(cmpWalker.index), prio)
+	n.updateMaxParams(path, paramCount)
 
 	return inserted, nil
 }
@@ -157,6 +194,11 @@ func (n *node[T]) insertFrom(path path.Path, value T, hasValue bool) (*node[T], 
 	if n.nodeType == nodeTypeWildcard {
 		return nil, ErrNonExhaustingWildcard
 	}
+	paramCount, err := countParams(path)
+	if err != nil {
+		return nil, err
+	}
+
 	if len(path.Buffer()) == 0 {
 		if n.hasValue {
 			return nil, ErrPathAlreadyExists
@@ -185,6 +227,7 @@ func (n *node[T]) insertFrom(path path.Path, value T, hasValue bool) (*node[T], 
 		}
 
 		inserted := n.addChild(child)
+		n.updateMaxParams(path, paramCount)
 		return inserted, nil
 	}
 }
