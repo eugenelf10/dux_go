@@ -479,6 +479,9 @@ func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 						key:   key,
 						value: value,
 					}
+					if params == nil {
+						params = make([]Param, 0, int(cur.maxParams))
+					}
 					params = append(params, entry)
 
 				}
@@ -533,6 +536,9 @@ func (n *node[T]) match(p path.Path, needParams bool) (T, []Param, bool) {
 					entry := Param{
 						key:   key,
 						value: value,
+					}
+					if params == nil {
+						params = make([]Param, 0, int(cur.maxParams))
 					}
 					params = append(params, entry)
 				}
